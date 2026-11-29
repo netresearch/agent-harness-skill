@@ -69,6 +69,38 @@ verdict() {
 }
 check "and the report is a complete one" "1" "$(verdict "$(mk_repo no-origin-2 n)")"
 
+# captainhook/hook-installer activates the hooks as a composer plugin, with no
+# post-install-cmd. Only an enabled plugin counts: requiring the package or
+# listing it as `false` under allow-plugins activates nothing.
+hooks_via() { # hooks_via <name> <composer.json content> -> "<exit code>|<hooks line>"
+    local name="$1" content="$2" d out rc=0
+    d=$(mk_repo "hooks-$name" y)
+    # Otherwise complete at every level, so the hooks check alone decides the
+    # exit code: 0 when it passes, 2 when its warning is the only finding.
+    printf '# %s\n\n## Commands\n' "$name" > "$d/AGENTS.md"
+    printf '# Architecture\n' > "$d/docs/ARCHITECTURE.md"
+    printf 'name: h\n' > "$d/.github/workflows/harness-verify.yml"
+    printf 'jobs:\n  cp:\n    steps:\n      - run: bash run-shipped-checkpoints.sh\n' \
+        > "$d/.github/workflows/harness-checkpoints.yml"
+    printf '## Summary\n' > "$d/.github/pull_request_template.md"
+    mkdir -p "$d/.harness" && printf 'skills: []\n' > "$d/.harness/checkpoints.yml"
+    printf '%s\n' "$content" > "$d/composer.json"
+    out=$( cd "$d" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 ) || rc=$?
+    printf '%s|%s\n' "$rc" "$(grep -i 'git hooks auto-setup' <<<"$out")"
+}
+check "an enabled hook-installer plugin counts as hook auto-setup" \
+    "0|  ✓ Git hooks auto-setup via captainhook/hook-installer (composer plugin)" \
+    "$(hooks_via enabled '{"config": {"allow-plugins": {"captainhook/hook-installer": true}}}')"
+check "a disabled hook-installer plugin does not" \
+    "2|  ! No git hooks auto-setup detected (.envrc hooksPath, .husky/, a composer plugin installer, or composer.json post-install-cmd)" \
+    "$(hooks_via disabled '{"config": {"allow-plugins": {"captainhook/hook-installer": false}}}')"
+check "nor does requiring the package without enabling it" \
+    "2|  ! No git hooks auto-setup detected (.envrc hooksPath, .husky/, a composer plugin installer, or composer.json post-install-cmd)" \
+    "$(hooks_via required '{"require-dev": {"captainhook/hook-installer": "^1.0"}}')"
+check "nor does the plugin name with true inside another string" \
+    "2|  ! No git hooks auto-setup detected (.envrc hooksPath, .husky/, a composer plugin installer, or composer.json post-install-cmd)" \
+    "$(hooks_via in-string '{"description": "captainhook/hook-installer: true", "config": {"allow-plugins": {"captainhook/hook-installer": false}}}')"
+
 echo
 if [[ "$fail" -eq 0 ]]; then
     echo "All verify-harness tests passed"
