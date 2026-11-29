@@ -15,6 +15,14 @@ SINGLE_CHECK=""
 STATUS_ONLY=false
 PLATFORM="${PLATFORM:-}"
 
+# File names and platform/format identifiers used in more than one place
+readonly AGENTS_MD="AGENTS.md"
+readonly GITLAB_CI_FILE=".gitlab-ci.yml"
+readonly COMPOSER_JSON="composer.json"
+readonly GITHUB="github"
+readonly GITLAB="gitlab"
+readonly FORGEJO="forgejo"
+
 # Collected output lines (for final rendering)
 declare -a OUTPUT_LINES=()
 declare -a GITHUB_LINES=()
@@ -62,9 +70,9 @@ detect_format() {
         return
     fi
     if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
-        FORMAT="github"
+        FORMAT="$GITHUB"
     elif [[ "${GITLAB_CI:-}" == "true" ]]; then
-        FORMAT="gitlab"
+        FORMAT="$GITLAB"
     else
         FORMAT="text"
     fi
@@ -73,7 +81,7 @@ detect_format() {
 # Detect hosting platform from CI env, git remote, or flag
 detect_platform() {
     if [[ -n "$PLATFORM" ]]; then
-        if [[ "$PLATFORM" != "github" && "$PLATFORM" != "gitlab" && "$PLATFORM" != "forgejo" ]]; then
+        if [[ "$PLATFORM" != "$GITHUB" && "$PLATFORM" != "$GITLAB" && "$PLATFORM" != "$FORGEJO" ]]; then
             echo "Error: Unsupported PLATFORM '${PLATFORM}'. Expected 'github', 'gitlab' or 'forgejo'." >&2
             exit 1
         fi
@@ -84,34 +92,34 @@ detect_platform() {
         # by the server URL — github.com (or a *.github.* Enterprise host) is real
         # GitHub, anything else is a self-hosted Forgejo/Gitea instance.
         if [[ -n "${GITHUB_SERVER_URL:-}" && "${GITHUB_SERVER_URL}" != *"github."* ]]; then
-            PLATFORM="forgejo"
+            PLATFORM="$FORGEJO"
         else
-            PLATFORM="github"
+            PLATFORM="$GITHUB"
         fi
         return
     fi
     if [[ "${GITLAB_CI:-}" == "true" ]]; then
-        PLATFORM="gitlab"
+        PLATFORM="$GITLAB"
         return
     fi
     local remote_url=""
     remote_url=$(git remote get-url origin 2>/dev/null || true)
-    if [[ "$remote_url" == *"forgejo"* || "$remote_url" == *"gitea"* ]]; then
-        PLATFORM="forgejo"
-    elif [[ "$remote_url" == *"github"* ]]; then
-        PLATFORM="github"
-    elif [[ "$remote_url" == *"gitlab"* ]]; then
-        PLATFORM="gitlab"
-    elif [[ -f ".gitlab-ci.yml" ]]; then
+    if [[ "$remote_url" == *"$FORGEJO"* || "$remote_url" == *"gitea"* ]]; then
+        PLATFORM="$FORGEJO"
+    elif [[ "$remote_url" == *"$GITHUB"* ]]; then
+        PLATFORM="$GITHUB"
+    elif [[ "$remote_url" == *"$GITLAB"* ]]; then
+        PLATFORM="$GITLAB"
+    elif [[ -f "$GITLAB_CI_FILE" ]]; then
         # Infer GitLab from CI config presence (e.g. self-hosted GitLab)
-        PLATFORM="gitlab"
+        PLATFORM="$GITLAB"
     elif [[ -d ".forgejo" || -d ".gitea" ]]; then
         # Infer Forgejo/Gitea from config presence (self-hosted)
-        PLATFORM="forgejo"
+        PLATFORM="$FORGEJO"
     elif [[ -d ".github" ]]; then
-        PLATFORM="github"
+        PLATFORM="$GITHUB"
     else
-        PLATFORM="github"
+        PLATFORM="$GITHUB"
     fi
 }
 
@@ -159,7 +167,7 @@ warn() {
 # Level 1 checks — Basic
 # ---------------------------------------------------------------------------
 check_agents_md_exists() {
-    if [[ -f "AGENTS.md" ]]; then
+    if [[ -f "$AGENTS_MD" ]]; then
         pass 1 "AGENTS.md exists"
     else
         fail 1 "AGENTS.md missing at repo root"
@@ -167,12 +175,12 @@ check_agents_md_exists() {
 }
 
 check_agents_md_length() {
-    if [[ ! -f "AGENTS.md" ]]; then
+    if [[ ! -f "$AGENTS_MD" ]]; then
         fail 1 "AGENTS.md length check skipped (file missing)"
         return
     fi
     local lines
-    lines=$(wc -l < "AGENTS.md")
+    lines=$(wc -l < "$AGENTS_MD")
     if (( lines < 150 )); then
         pass 1 "AGENTS.md is index-format (${lines} lines)"
     else
@@ -181,11 +189,11 @@ check_agents_md_length() {
 }
 
 check_agents_md_commands() {
-    if [[ ! -f "AGENTS.md" ]]; then
+    if [[ ! -f "$AGENTS_MD" ]]; then
         fail 1 "Commands section check skipped (AGENTS.md missing)"
         return
     fi
-    if grep -qi '^## *\(available \)\?commands' "AGENTS.md"; then
+    if grep -qi '^## *\(available \)\?commands' "$AGENTS_MD"; then
         pass 1 "Commands section found"
     else
         fail 1 "AGENTS.md missing ## Commands section"
@@ -213,7 +221,7 @@ run_level1() {
 
 # Check that all local file references in AGENTS.md resolve
 check_refs() {
-    if [[ ! -f "AGENTS.md" ]]; then
+    if [[ ! -f "$AGENTS_MD" ]]; then
         fail 2 "Reference check skipped (AGENTS.md missing)"
         return
     fi
@@ -233,7 +241,7 @@ check_refs() {
             warn 2 "Broken reference in AGENTS.md: ${ref} -> ${clean} not found"
             has_broken=true
         fi
-    done < <(grep -oP '\]\(\K[^)]+' "AGENTS.md" 2>/dev/null || true)
+    done < <(grep -oP '\]\(\K[^)]+' "$AGENTS_MD" 2>/dev/null || true)
 
     if [[ "$has_broken" == false ]]; then
         pass 2 "All references resolve"
@@ -242,7 +250,7 @@ check_refs() {
 
 # Check that documented commands have matching targets/scripts
 check_commands() {
-    if [[ ! -f "AGENTS.md" ]]; then
+    if [[ ! -f "$AGENTS_MD" ]]; then
         fail 2 "Command check skipped (AGENTS.md missing)"
         return
     fi
@@ -259,10 +267,10 @@ check_commands() {
                 warn 2 "make ${target}: no matching Makefile target (warning)"
                 has_make_issue=true
             fi
-        done < <(grep -oP '`make\s+\K[a-zA-Z0-9_-]+' "AGENTS.md" 2>/dev/null || true)
+        done < <(grep -oP '`make\s+\K[a-zA-Z0-9_-]+' "$AGENTS_MD" 2>/dev/null || true)
         if [[ "$has_make_issue" == false ]]; then
             local make_count
-            make_count=$(grep -oP '`make\s+\K[a-zA-Z0-9_-]+' "AGENTS.md" 2>/dev/null | wc -l || true)
+            make_count=$(grep -oP '`make\s+\K[a-zA-Z0-9_-]+' "$AGENTS_MD" 2>/dev/null | wc -l || true)
             if [[ "$make_count" -gt 0 ]]; then
                 pass 2 "All make targets verified (${make_count} targets)"
             fi
@@ -270,7 +278,7 @@ check_commands() {
     fi
 
     # -- composer.json scripts --
-    if [[ -f "composer.json" ]]; then
+    if [[ -f "$COMPOSER_JSON" ]]; then
         found_any=true
         local has_composer_issue=false
         # Built-in composer commands that are NOT user-defined scripts
@@ -282,14 +290,14 @@ check_commands() {
             fi
             # Look for the script name in composer.json's scripts section
             # Using grep since jq is optional
-            if ! grep -qE "\"${script}\"" "composer.json"; then
+            if ! grep -qE "\"${script}\"" "$COMPOSER_JSON"; then
                 warn 2 "composer ${script}: no matching composer.json script (warning)"
                 has_composer_issue=true
             fi
-        done < <(grep -oP '`composer\s+\K[a-zA-Z0-9:_-]+' "AGENTS.md" 2>/dev/null || true)
+        done < <(grep -oP '`composer\s+\K[a-zA-Z0-9:_-]+' "$AGENTS_MD" 2>/dev/null || true)
         if [[ "$has_composer_issue" == false ]]; then
             local composer_count
-            composer_count=$(grep -oP '`composer\s+\K[a-zA-Z0-9:_-]+' "AGENTS.md" 2>/dev/null | wc -l || true)
+            composer_count=$(grep -oP '`composer\s+\K[a-zA-Z0-9:_-]+' "$AGENTS_MD" 2>/dev/null | wc -l || true)
             if [[ "$composer_count" -gt 0 ]]; then
                 pass 2 "All composer scripts verified (${composer_count} scripts)"
             fi
@@ -305,10 +313,10 @@ check_commands() {
                 warn 2 "npm run ${script}: no matching package.json script (warning)"
                 has_npm_issue=true
             fi
-        done < <(grep -oP '`npm run\s+\K[a-zA-Z0-9:_-]+' "AGENTS.md" 2>/dev/null || true)
+        done < <(grep -oP '`npm run\s+\K[a-zA-Z0-9:_-]+' "$AGENTS_MD" 2>/dev/null || true)
         if [[ "$has_npm_issue" == false ]]; then
             local npm_count
-            npm_count=$(grep -oP '`npm run\s+\K[a-zA-Z0-9:_-]+' "AGENTS.md" 2>/dev/null | wc -l || true)
+            npm_count=$(grep -oP '`npm run\s+\K[a-zA-Z0-9:_-]+' "$AGENTS_MD" 2>/dev/null | wc -l || true)
             if [[ "$npm_count" -gt 0 ]]; then
                 pass 2 "All npm scripts verified (${npm_count} scripts)"
             fi
@@ -338,11 +346,11 @@ check_shipped_checkpoints() {
     local runner="run-shipped-checkpoints"
     local wired=false
 
-    if [[ "$PLATFORM" == "gitlab" ]]; then
-        [[ -f ".gitlab-ci.yml" ]] && grep -q "$runner" ".gitlab-ci.yml" && wired=true
+    if [[ "$PLATFORM" == "$GITLAB" ]]; then
+        [[ -f "$GITLAB_CI_FILE" ]] && grep -q "$runner" "$GITLAB_CI_FILE" && wired=true
     else
         local dir=".github/workflows"
-        [[ "$PLATFORM" == "forgejo" ]] && dir=".forgejo/workflows"
+        [[ "$PLATFORM" == "$FORGEJO" ]] && dir=".forgejo/workflows"
         if [[ -d "$dir" ]] && grep -rq "$runner" "$dir" 2>/dev/null; then
             wired=true
         fi
@@ -362,11 +370,11 @@ check_shipped_checkpoints() {
 }
 
 check_ci_workflow() {
-    if [[ "$PLATFORM" == "gitlab" ]]; then
-        if [[ -f ".gitlab-ci.yml" ]]; then
+    if [[ "$PLATFORM" == "$GITLAB" ]]; then
+        if [[ -f "$GITLAB_CI_FILE" ]]; then
             # Search root file and all include:local files for harness job
             local found_harness=false
-            if grep -qE "harness-verify|verify-harness" ".gitlab-ci.yml"; then
+            if grep -qE "harness-verify|verify-harness" "$GITLAB_CI_FILE"; then
                 found_harness=true
             else
                 # Check files referenced via include:local (supports globs).
@@ -399,7 +407,7 @@ check_ci_workflow() {
                         # scalar form: local: path or - local: path
                         s=$0; sub(/.*local:[[:space:]]*/,"",s); print s; next
                     }
-                ' ".gitlab-ci.yml" 2>/dev/null | tr -d "'\"" || true)
+                ' "$GITLAB_CI_FILE" 2>/dev/null | tr -d "'\"" || true)
             fi
             if [[ "$found_harness" == true ]]; then
                 pass 2 "CI harness job found in GitLab CI config"
@@ -409,7 +417,7 @@ check_ci_workflow() {
         else
             fail 2 "CI harness workflow missing -- create .gitlab-ci.yml with a harness-verify job" ""
         fi
-    elif [[ "$PLATFORM" == "forgejo" ]]; then
+    elif [[ "$PLATFORM" == "$FORGEJO" ]]; then
         if [[ -f ".forgejo/workflows/harness-verify.yml" || -f ".gitea/workflows/harness-verify.yml" ]]; then
             pass 2 "CI harness workflow exists"
         else
@@ -452,11 +460,10 @@ check_hooks_autosetup() {
     fi
 
     # Check composer.json for post-install-cmd with hooks
-    if [[ -f "composer.json" ]] && grep -q "post-install-cmd" "composer.json"; then
-        if grep -q "hook" "composer.json"; then
-            found=true
-            via="composer.json post-install-cmd"
-        fi
+    if [[ -f "$COMPOSER_JSON" ]] && grep -q "post-install-cmd" "$COMPOSER_JSON" \
+        && grep -q "hook" "$COMPOSER_JSON"; then
+        found=true
+        via="composer.json post-install-cmd"
     fi
 
     if [[ "$found" == true ]]; then
@@ -467,7 +474,7 @@ check_hooks_autosetup() {
 }
 
 check_pr_template() {
-    if [[ "$PLATFORM" == "forgejo" ]]; then
+    if [[ "$PLATFORM" == "$FORGEJO" ]]; then
         # Forgejo/Gitea honour PR templates under .forgejo/, .gitea/ or .github/
         local f
         for f in .forgejo/pull_request_template.md .gitea/pull_request_template.md \
@@ -481,7 +488,7 @@ check_pr_template() {
         warn 3 "PR template missing (create .forgejo/pull_request_template.md)"
         return
     fi
-    if [[ "$PLATFORM" == "gitlab" ]]; then
+    if [[ "$PLATFORM" == "$GITLAB" ]]; then
         if [[ -d ".gitlab/merge_request_templates" ]]; then
             local tmpl_count
             tmpl_count=$(find .gitlab/merge_request_templates -maxdepth 1 -type f -name '*.md' 2>/dev/null | wc -l)
@@ -552,6 +559,8 @@ check_drift() {
             AGENTS.md)
                 agents_changed=true
                 ;;
+            *)
+                ;;
         esac
     done < <(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
 
@@ -602,6 +611,7 @@ render_text() {
             PASS) echo "  ✓ ${msg}" ;;
             FAIL) echo "  ✗ ${msg}" ;;
             WARN) echo "  ! ${msg}" ;;
+            *) ;;
         esac
     done
 
@@ -701,27 +711,29 @@ render_status() {
 # ---------------------------------------------------------------------------
 main() {
     # Parse arguments
+    local arg
     while [[ $# -gt 0 ]]; do
-        case "$1" in
+        arg="$1"
+        case "$arg" in
             --format=*)
-                FORMAT="${1#--format=}"
+                FORMAT="${arg#--format=}"
                 ;;
             --platform=*)
-                PLATFORM="${1#--platform=}"
+                PLATFORM="${arg#--platform=}"
                 if [[ ! "$PLATFORM" =~ ^(github|gitlab|forgejo)$ ]]; then
                     echo "Error: --platform must be 'github', 'gitlab' or 'forgejo'" >&2
                     exit 1
                 fi
                 ;;
             --level=*)
-                MAX_LEVEL="${1#--level=}"
+                MAX_LEVEL="${arg#--level=}"
                 if [[ ! "$MAX_LEVEL" =~ ^[123]$ ]]; then
                     echo "Error: --level must be 1, 2, or 3" >&2
                     exit 1
                 fi
                 ;;
             --check=*)
-                SINGLE_CHECK="${1#--check=}"
+                SINGLE_CHECK="${arg#--check=}"
                 ;;
             --status)
                 STATUS_ONLY=true
@@ -730,7 +742,7 @@ main() {
                 usage
                 ;;
             *)
-                echo "Unknown option: $1" >&2
+                echo "Unknown option: ${arg}" >&2
                 echo "Run with --help for usage info" >&2
                 exit 1
                 ;;
@@ -776,9 +788,9 @@ main() {
     # Render output
     if [[ "$STATUS_ONLY" == true ]]; then
         render_status
-    elif [[ "$FORMAT" == "github" ]]; then
+    elif [[ "$FORMAT" == "$GITHUB" ]]; then
         render_github
-    elif [[ "$FORMAT" == "gitlab" ]]; then
+    elif [[ "$FORMAT" == "$GITLAB" ]]; then
         render_gitlab
     else
         render_text

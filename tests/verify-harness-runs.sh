@@ -23,20 +23,22 @@ trap 'rm -rf "$WORK"' EXIT
 
 fail=0
 check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then
-        echo "  ok   $1"
+    local name="$1" expected="$2" actual="$3"
+    if [[ "$expected" == "$actual" ]]; then
+        echo "  ok   $name"
     else
-        echo "  FAIL $1: expected '$2', got '$3'"
+        echo "  FAIL $name: expected '$expected', got '$actual'"
         fail=1
     fi
 }
 
 mk_repo() { # mk_repo <name> <with-origin: y|n>
-    local d="$WORK/$1"
+    local name="$1" with_origin="$2"
+    local d="$WORK/$name"
     mkdir -p "$d/.github/workflows" "$d/docs"
-    printf '# %s\n' "$1" > "$d/AGENTS.md"
+    printf '# %s\n' "$name" > "$d/AGENTS.md"
     git init -q "$d"
-    [ "$2" = y ] && git -C "$d" remote add origin https://github.com/example/fixture.git
+    [[ "$with_origin" == y ]] && git -C "$d" remote add origin https://github.com/example/fixture.git
     printf '%s\n' "$d"
 }
 
@@ -44,9 +46,9 @@ mk_repo() { # mk_repo <name> <with-origin: y|n>
 # cannot be acted on, and its exit code alone does not say whether it judged
 # the repository or died before looking at it.
 speaks() { # speaks <repo-dir> -> "yes"/"no"
-    local out
-    out=$( cd "$1" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 )
-    [ -n "$out" ] && echo yes || echo no
+    local dir="$1" out
+    out=$( cd "$dir" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 )
+    [[ -n "$out" ]] && echo yes || echo no
 }
 
 echo "verify-harness:"
@@ -61,11 +63,14 @@ check "a repository WITHOUT an origin remote gets one too" yes "$(speaks "$r")"
 # Both must reach the same verdict — the remote is not an input to any check
 # this fixture exercises, so a difference would mean the fix changed behaviour
 # rather than stopping an abort.
-verdict() { ( cd "$1" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 ) | grep -c '^Summary:'; }
+verdict() {
+    local dir="$1"
+    ( cd "$dir" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 ) | grep -c '^Summary:'
+}
 check "and the report is a complete one" "1" "$(verdict "$(mk_repo no-origin-2 n)")"
 
 echo
-if [ "$fail" -eq 0 ]; then
+if [[ "$fail" -eq 0 ]]; then
     echo "All verify-harness tests passed"
 else
     echo "Some verify-harness tests FAILED"
