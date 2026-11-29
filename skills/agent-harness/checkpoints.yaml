@@ -89,13 +89,14 @@ mechanical:
   # `captainhook/hook-installer` is a composer PLUGIN: enabling it under
   # config.allow-plugins is what activates the git hooks on `composer install`,
   # and it leaves no post-install-cmd behind. Repos using it were reported as
-  # having no auto-activation at all. `[^,}]*` keeps the match inside one JSON
-  # member, so an explicit `: false` does not satisfy the check. The three
+  # having no auto-activation at all. The quoted package name must be the key
+  # and true its value, so `: false`, a version constraint or the name inside
+  # another string does not satisfy the check. The three
   # literal .husky shims collapse into globs — the same files plus any other
   # shim, and it buys the line budget the new alternative needs.
   - id: AH-21
     type: command
-    pattern: "cat .envrc .husky/*.sh .husky/_/*.sh composer.json package.json 2>/dev/null | grep -qE 'hooksPath|core\\.hookspath|post-install-cmd|\"prepare\"|hook-installer[^:]*:[^,}]*true'"
+    pattern: "cat .envrc .husky/*.sh .husky/_/*.sh composer.json package.json 2>/dev/null | grep -qE 'hooksPath|core\\.hookspath|post-install-cmd|\"prepare\"|\"captainhook/hook-installer\" *: *true'"
     severity: warning
     desc: "Git hooks auto-activate on clone (.envrc, .husky, composer/npm install hook, or captainhook hook-installer)"
 

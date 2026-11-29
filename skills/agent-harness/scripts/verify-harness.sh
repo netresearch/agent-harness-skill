@@ -468,9 +468,11 @@ check_hooks_autosetup() {
 
     # captainhook/hook-installer is a composer plugin: enabling it under
     # config.allow-plugins activates the hooks on `composer install` and leaves
-    # no post-install-cmd behind. Same test as checkpoint AH-21: the match stays
-    # inside one JSON member, so an explicit `: false` does not count.
-    if [[ -f "$COMPOSER_JSON" ]] && grep -qE 'hook-installer[^:]*:[^,}]*true' "$COMPOSER_JSON"; then
+    # no post-install-cmd behind. Same test as checkpoint AH-21: the quoted
+    # package name as a key with the value true, so `: false`, a version
+    # constraint or the name inside another string does not count.
+    if [[ -f "$COMPOSER_JSON" ]] \
+        && grep -qE '"captainhook/hook-installer" *: *true' "$COMPOSER_JSON"; then
         found=true
         via="captainhook/hook-installer (composer plugin)"
     fi
