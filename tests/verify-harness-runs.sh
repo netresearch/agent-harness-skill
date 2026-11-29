@@ -69,6 +69,25 @@ verdict() {
 }
 check "and the report is a complete one" "1" "$(verdict "$(mk_repo no-origin-2 n)")"
 
+# captainhook/hook-installer activates the hooks as a composer plugin, with no
+# post-install-cmd. Only an enabled plugin counts: requiring the package or
+# listing it as `false` under allow-plugins activates nothing.
+hooks_via() { # hooks_via <name> <composer.json content> -> the hooks line of the report
+    local name="$1" content="$2" d
+    d=$(mk_repo "hooks-$name" y)
+    printf '%s\n' "$content" > "$d/composer.json"
+    ( cd "$d" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 ) | grep -i 'git hooks auto-setup'
+}
+check "an enabled hook-installer plugin counts as hook auto-setup" \
+    "  ✓ Git hooks auto-setup via captainhook/hook-installer (composer plugin)" \
+    "$(hooks_via enabled '{"config": {"allow-plugins": {"captainhook/hook-installer": true}}}')"
+check "a disabled hook-installer plugin does not" \
+    "  ! No git hooks auto-setup detected (.envrc hooksPath, .husky/, a composer plugin installer, or composer.json post-install-cmd)" \
+    "$(hooks_via disabled '{"config": {"allow-plugins": {"captainhook/hook-installer": false}}}')"
+check "nor does requiring the package without enabling it" \
+    "  ! No git hooks auto-setup detected (.envrc hooksPath, .husky/, a composer plugin installer, or composer.json post-install-cmd)" \
+    "$(hooks_via required '{"require-dev": {"captainhook/hook-installer": "^1.0"}}')"
+
 echo
 if [[ "$fail" -eq 0 ]]; then
     echo "All verify-harness tests passed"

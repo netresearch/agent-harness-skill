@@ -466,10 +466,19 @@ check_hooks_autosetup() {
         via="composer.json post-install-cmd"
     fi
 
+    # captainhook/hook-installer is a composer plugin: enabling it under
+    # config.allow-plugins activates the hooks on `composer install` and leaves
+    # no post-install-cmd behind. Same test as checkpoint AH-21: the match stays
+    # inside one JSON member, so an explicit `: false` does not count.
+    if [[ -f "$COMPOSER_JSON" ]] && grep -qE 'hook-installer[^:]*:[^,}]*true' "$COMPOSER_JSON"; then
+        found=true
+        via="captainhook/hook-installer (composer plugin)"
+    fi
+
     if [[ "$found" == true ]]; then
         pass 3 "Git hooks auto-setup via ${via}"
     else
-        warn 3 "No git hooks auto-setup detected (.envrc hooksPath, .husky/, or composer.json post-install-cmd)"
+        warn 3 "No git hooks auto-setup detected (.envrc hooksPath, .husky/, a composer plugin installer, or composer.json post-install-cmd)"
     fi
 }
 
