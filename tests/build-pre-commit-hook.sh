@@ -21,22 +21,24 @@ trap 'rm -rf "$WORK"' EXIT
 
 fail=0
 check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then
-        echo "  ok   $1"
+    local name="$1" expected="$2" actual="$3"
+    if [[ "$expected" == "$actual" ]]; then
+        echo "  ok   $name"
     else
-        echo "  FAIL $1: expected '$2', got '$3'"
+        echo "  FAIL $name: expected '$expected', got '$actual'"
         fail=1
     fi
 }
 
 mk_skill() { # mk_skill <name> <body-lines> <words-per-line>
-    local d="$WORK/$1" i
+    local name="$1" body_lines="$2" words_per_line="$3"
+    local d="$WORK/$name" i
     mkdir -p "$d/skills/agent-harness"
     git init -q "$d"
     {
         printf -- '---\nname: agent-harness\ndescription: fixture\n---\n'
-        for ((i = 0; i < $2; i++)); do
-            printf 'word%.0s ' $(seq "$3")
+        for ((i = 0; i < body_lines; i++)); do
+            printf 'word%.0s ' $(seq "$words_per_line")
             printf '\n'
         done
     } > "$d/skills/agent-harness/SKILL.md"
@@ -44,7 +46,8 @@ mk_skill() { # mk_skill <name> <body-lines> <words-per-line>
 }
 
 run_hook() { # run_hook <repo-dir> -> exit code
-    ( cd "$1" && bash "$HOOK" >/dev/null 2>&1 )
+    local dir="$1"
+    ( cd "$dir" && bash "$HOOK" >/dev/null 2>&1 )
     echo $?
 }
 
@@ -82,7 +85,7 @@ check "and says why" "ERROR: staged changes contain whitespace errors (listed ab
     "$( cd "$r" && bash "$HOOK" 2>&1 | tail -1 )"
 
 echo
-if [ "$fail" -eq 0 ]; then
+if [[ "$fail" -eq 0 ]]; then
     echo "All pre-commit hook tests passed"
 else
     echo "Some pre-commit hook tests FAILED"

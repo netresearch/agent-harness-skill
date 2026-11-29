@@ -116,14 +116,14 @@ fetch_repo() {
     if [[ -d "$dest" ]]; then printf '%s\n' "$dest"; return 0; fi
     local url="$repo"
     [[ "$url" == *://* || "$url" == git@* ]] || url="https://github.com/${repo}.git"
-    if ! git clone -q --depth 1 --branch "$ref" "$url" "$dest" 2>/dev/null; then
-        # --branch takes a tag or a branch, not a commit sha.
-        if ! { git init -q "$dest" \
+    # --branch takes a tag or a branch, not a commit sha; fall back to a
+    # fetch of the ref when the clone fails.
+    if ! git clone -q --depth 1 --branch "$ref" "$url" "$dest" 2>/dev/null \
+        && ! { git init -q "$dest" \
             && git -C "$dest" remote add origin "$url" \
             && git -C "$dest" fetch -q --depth 1 origin "$ref" \
             && git -C "$dest" checkout -q FETCH_HEAD; }; then
-            return 1
-        fi
+        return 1
     fi
     printf '%s\n' "$dest"
 }

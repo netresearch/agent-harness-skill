@@ -21,10 +21,11 @@ trap 'rm -rf "$WORK"' EXIT
 
 fail=0
 check() { # check <name> <expected> <actual>
-    if [ "$2" = "$3" ]; then
-        echo "  ok   $1"
+    local name="$1" expected="$2" actual="$3"
+    if [[ "$expected" == "$actual" ]]; then
+        echo "  ok   $name"
     else
-        echo "  FAIL $1: expected '$2', got '$3'"
+        echo "  FAIL $name: expected '$expected', got '$actual'"
         fail=1
     fi
 }
@@ -64,18 +65,20 @@ mk_skill() { # mk_skill <slug> <json-payload>
 }
 
 decl() { # decl <file> <slug-as-repo> <ref>
-    cat > "$1" <<EOF
+    local file="$1" repo="$2" ref="$3"
+    cat > "$file" <<EOF
 skills:
-  - repo: $2
-    ref: $3
+  - repo: $repo
+    ref: $ref
     path: skills/x/checkpoints.yaml
 EOF
 }
 
 run() { # run <declaration>
+    local declaration="$1"
     HARNESS_SKILL_CACHE="$CACHE" \
     HARNESS_RUNNER_REPO="stub-runner" HARNESS_RUNNER_REF="main" \
-        bash "$SCRIPT" --declaration "$1" "$WORK/proj" 2>&1
+        bash "$SCRIPT" --declaration "$declaration" "$WORK/proj" 2>&1
 }
 
 mkdir -p "$WORK/proj"
@@ -301,9 +304,10 @@ check "multiple result documents are incomplete" 2 "$rc"
 VERIFY="$ROOT/skills/agent-harness/scripts/verify-harness.sh"
 
 mk_repo() { # mk_repo <name> <has-declaration: y|n> <has-job: y|n>
-    local d="$WORK/repo-$1"
+    local name="$1" has_declaration="$2" has_job="$3"
+    local d="$WORK/repo-$name"
     mkdir -p "$d/.github/workflows" "$d/docs"
-    printf '# %s\n\nSee [docs](docs/)\n' "$1" > "$d/AGENTS.md"
+    printf '# %s\n\nSee [docs](docs/)\n' "$name" > "$d/AGENTS.md"
     # verify-harness.sh needs a repository: it reads git for drift detection
     # and exits 128 without one, which prints nothing and reads as "the check
     # did not fire".
@@ -316,11 +320,11 @@ mk_repo() { # mk_repo <name> <has-declaration: y|n> <has-job: y|n>
         add -A >/dev/null 2>&1
     git -C "$d" -c user.email=t@example.invalid -c user.name=t -c commit.gpgsign=false \
         commit -q -m init >/dev/null 2>&1
-    if [ "$2" = y ]; then
+    if [[ "$has_declaration" == y ]]; then
         mkdir -p "$d/.harness"
         printf 'skills:\n  - repo: netresearch/x-skill\n    ref: v1\n    path: skills/x/checkpoints.yaml\n' > "$d/.harness/checkpoints.yml"
     fi
-    if [ "$3" = y ]; then
+    if [[ "$has_job" == y ]]; then
         printf 'name: cp\njobs:\n  x:\n    steps:\n      - run: bash run-shipped-checkpoints.sh\n' > "$d/.github/workflows/harness-checkpoints.yml"
     fi
     printf '%s\n' "$d"
@@ -337,8 +341,8 @@ mk_repo() { # mk_repo <name> <has-declaration: y|n> <has-job: y|n>
 # check to a `pass` while keeping its wording survived an assertion that
 # grepped the message alone.
 verify_annotation() { # verify_annotation <repo-dir> -> the ::kind for our file, or "none"
-    local out
-    out=$( cd "$1" && bash "$VERIFY" --format=github 2>&1 )
+    local dir="$1" out
+    out=$( cd "$dir" && bash "$VERIFY" --format=github 2>&1 )
     grep -oE '::(error|warning) file=\.harness/checkpoints\.yml' <<<"$out" | head -1 | grep -oE 'error|warning' || echo none
 }
 # `--format=text` explicitly: the verifier picks its format from
@@ -346,7 +350,8 @@ verify_annotation() { # verify_annotation <repo-dir> -> the ::kind for our file,
 # bare call reads the annotation stream in one place and the text report in the
 # other. This case passed locally and failed in CI for exactly that reason.
 verify_passline() { # verify_passline <repo-dir>
-    ( cd "$1" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 ) | grep -c 'shipped checkpoints are declared and run in CI'
+    local dir="$1"
+    ( cd "$dir" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 ) | grep -c 'shipped checkpoints are declared and run in CI'
 }
 
 r=$(mk_repo both y y)
@@ -360,7 +365,7 @@ r=$(mk_repo neither n n)
 check "neither is a warning, not an error"          "warning" "$(verify_annotation "$r")"
 
 echo
-if [ "$fail" -eq 0 ]; then
+if [[ "$fail" -eq 0 ]]; then
     echo "All shipped-checkpoints tests passed"
 else
     echo "Some shipped-checkpoints tests FAILED"
