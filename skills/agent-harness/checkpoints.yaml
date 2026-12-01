@@ -95,8 +95,8 @@ mechanical:
   # lists the package. A text match accepted `true` under `extra`, a plugin
   # permitted but never installed, and missed a key and value on separate
   # lines (#134). A multi-line pattern, because the runner refuses `&&`, `||`
-  # and `;` in a one-liner and screens a multi-line body as a script. With no
-  # jq, python3 or php the plugin case fails: unverifiable is never a pass.
+  # and `;` in a one-liner and screens a multi-line body as a script. With neither
+  # jq nor python3 the plugin case fails: unverifiable is never a pass.
   - id: AH-21
     type: command
     pattern: |
