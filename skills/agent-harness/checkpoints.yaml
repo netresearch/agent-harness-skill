@@ -97,6 +97,8 @@ mechanical:
   # lines (#134). A multi-line pattern, because the runner refuses `&&`, `||`
   # and `;` in a one-liner and screens a multi-line body as a script. With neither
   # jq nor python3 the plugin case fails: unverifiable is never a pass.
+  # python3 runs isolated (-I): the working directory is the assessed
+  # repository, and `import json` would otherwise load a json.py placed there.
   - id: AH-21
     type: command
     pattern: |
@@ -110,7 +112,7 @@ mechanical:
             and ([$j.require, $j["require-dev"]] | any(type == "object" and has("captainhook/hook-installer")))' \
           composer.json >/dev/null 2>&1
       elif command -v python3 >/dev/null 2>&1; then
-        python3 -c '
+        python3 -I -c '
       import json, sys
       p = "captainhook/hook-installer"
       j = json.load(open("composer.json", encoding="utf-8"))

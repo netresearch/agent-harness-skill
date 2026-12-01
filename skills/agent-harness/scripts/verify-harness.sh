@@ -575,7 +575,9 @@ composer_hook_installer_enabled() {
             exit($allowed && $required ? 0 : 1);
         ' "$COMPOSER_JSON" "$pkg" >/dev/null 2>&1 || rc=$?
     elif command -v python3 >/dev/null 2>&1; then
-        python3 -c '
+        # -I (isolated): the working directory is the assessed repository, and
+        # without it `import json` would load a json.py placed there.
+        python3 -I -c '
 import json, sys
 try:
     with open(sys.argv[1], encoding="utf-8") as fh:

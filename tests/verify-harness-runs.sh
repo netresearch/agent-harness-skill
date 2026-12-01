@@ -85,6 +85,11 @@ hooks_via() { # hooks_via <name> <composer.json content> -> "<exit code>|<hooks 
     printf '## Summary\n' > "$d/.github/pull_request_template.md"
     mkdir -p "$d/.harness" && printf 'skills: []\n' > "$d/.harness/checkpoints.yml"
     printf '%s\n' "$content" > "$d/composer.json"
+    # PLANT_JSON_PY=1: the assessed repository ships a json.py that leaves a
+    # marker and exits 42 when Python imports it from the working directory.
+    if [[ -n "${PLANT_JSON_PY:-}" ]]; then
+        printf 'open("PLANTED", "w").write("planted\\n")\nraise SystemExit(42)\n' > "$d/json.py"
+    fi
     out=$( cd "$d" && PLATFORM=github bash "$VERIFY" --format=text 2>&1 ) || rc=$?
     printf '%s|%s\n' "$rc" "$(grep -i 'git hooks auto-setup' <<<"$out")"
 }
@@ -138,15 +143,40 @@ with_only() { # with_only <parser|none> <name> <composer.json content> -> "<exit
 ENABLED='{"config": {"allow-plugins": {"captainhook/hook-installer": true}}, "require-dev": {"captainhook/hook-installer": "^1.0"}}'
 UNREQUIRED='{"config": {"allow-plugins": {"captainhook/hook-installer": true}}}'
 UNVERIFIABLE="2|  ! Git hooks auto-setup not verifiable: composer.json names captainhook/hook-installer, but it could not be read as JSON (needs jq, php or python3, and valid JSON)"
+# A case whose parser or tool is not installed cannot run. Outside CI that is
+# a SKIP line; under CI=true it fails, so CI never passes without the case.
+check_tool() { # check_tool <name> <expected> <actual>
+    if [[ "$3" == MISSING:* ]]; then
+        if [[ "${CI:-}" == "true" ]]; then
+            echo "  FAIL $1: ${3#MISSING:} not installed"
+            fail=1
+        else
+            echo "  SKIP $1: ${3#MISSING:} not installed"
+        fi
+        return
+    fi
+    check "$@"
+}
 for parser in jq php python3; do
-    check "$parser alone: enabled and required counts" "$VIA_PLUGIN" "$(with_only "$parser" on "$ENABLED")"
-    check "$parser alone: not required does not count" "$NO_HOOKS" "$(with_only "$parser" off "$UNREQUIRED")"
-    check "$parser alone: invalid JSON is not verifiable" "$UNVERIFIABLE" "$(with_only "$parser" bad '{"captainhook/hook-installer": true')"
+    check_tool "$parser alone: enabled and required counts" "$VIA_PLUGIN" "$(with_only "$parser" on "$ENABLED")"
+    check_tool "$parser alone: not required does not count" "$NO_HOOKS" "$(with_only "$parser" off "$UNREQUIRED")"
+    check_tool "$parser alone: invalid JSON is not verifiable" "$UNVERIFIABLE" "$(with_only "$parser" bad '{"captainhook/hook-installer": true')"
 done
-check "no JSON parser: reported as not verifiable, never passed" \
+check_tool "no JSON parser: reported as not verifiable, never passed" \
     "$UNVERIFIABLE" "$(with_only none on "$ENABLED")"
-check "no JSON parser: a composer.json without the package is a plain miss" \
+check_tool "no JSON parser: a composer.json without the package is a plain miss" \
     "$NO_HOOKS" "$(with_only none plain '{"require": {"php": "^8.2"}}')"
+# python3 runs with the assessed repository as its working directory. Without
+# -I, `import json` would load a json.py planted there: the marker would
+# appear and the verdict would change.
+planted() { # planted -> "<exit code>|<hooks line>|marker:<yes|no>"
+    local res
+    res=$(PLANT_JSON_PY=1 with_only python3 planted "$ENABLED")
+    if [[ "$res" == MISSING:* ]]; then echo "$res"; return; fi
+    printf '%s|marker:%s\n' "$res" "$([[ -e "$WORK/hooks-python3-planted/PLANTED" ]] && echo yes || echo no)"
+}
+check_tool "python3 alone: a json.py in the repository is not imported" \
+    "$VIA_PLUGIN|marker:no" "$(planted)"
 # JSON may write the slash as \/; a parser reads the same key.
 check "an escaped slash in the package name is the same key" \
     "$VIA_PLUGIN" \

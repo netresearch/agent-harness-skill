@@ -49,7 +49,8 @@ check() { # check <name> <expected> <actual>
     fi
 }
 
-# ah21 <file> <content> [<file> <content> ...] -> pass|fail
+# ah21 <file> <content> [<file> <content> ...] -> pass|fail, plus "+planted"
+# when the fixture's PLANTED marker exists afterwards
 # Each call gets a fresh directory: it runs in a command substitution, so a
 # counter incremented here would not survive to the next call.
 ah21() {
@@ -61,11 +62,13 @@ ah21() {
         shift 2
     done
     # AH21_PATH, when set, is the only PATH the pattern sees.
+    local verdict=fail
     if ( cd "$d" && PATH="${AH21_PATH:-$PATH}" "$BASH" "$PATTERN" ) >/dev/null 2>&1; then
-        echo pass
-    else
-        echo fail
+        verdict=pass
     fi
+    # A fixture's planted code leaves a PLANTED marker when it runs.
+    [[ -e "$d/PLANTED" ]] && verdict+="+planted"
+    echo "$verdict"
 }
 
 ENABLED='{"config": {"allow-plugins": {"captainhook/hook-installer": true}}, "require-dev": {"captainhook/hook-installer": "^1.0"}}'
@@ -99,7 +102,7 @@ check "an escaped slash in the package name is the same key" pass \
 
 # Each parser alone reaches the same verdicts; with none, the plugin case
 # fails, because a check that cannot read the file has not seen a pass.
-only() { # only <jq|python3|none> <content> -> pass|fail
+only() { # only <jq|python3|none> <content> [<file> <content> ...] -> pass|fail
     local parser="$1" content="$2" bin tool p
     bin=$(mktemp -d "$WORK/bin-$parser.XXXXXX")
     for tool in cat grep "$parser"; do
@@ -107,13 +110,21 @@ only() { # only <jq|python3|none> <content> -> pass|fail
         p=$(type -P "$tool") || { echo "MISSING:$tool"; return; }
         ln -sf "$p" "$bin/$tool"
     done
-    AH21_PATH="$bin" ah21 composer.json "$content"
+    shift 2
+    AH21_PATH="$bin" ah21 composer.json "$content" "$@"
 }
 for parser in jq python3; do
     check "$parser alone: enabled and required passes" pass "$(only "$parser" "$ENABLED")"
     check "$parser alone: not required fails" fail "$(only "$parser" "$UNREQUIRED")"
 done
 check "no JSON parser: the plugin case fails" fail "$(only none "$ENABLED")"
+# The pattern runs with the assessed repository as its working directory.
+# Without python3 -I, `import json` would load a json.py planted there: the
+# marker would appear and the verdict would change.
+PLANTED_PY='open("PLANTED", "w").write("planted\n")
+raise SystemExit(42)'
+check "python3 alone: a json.py in the repository is not imported" pass \
+    "$(only python3 "$ENABLED" json.py "$PLANTED_PY")"
 
 echo
 if [[ "$fail" -eq 0 ]]; then

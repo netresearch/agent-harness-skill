@@ -60,7 +60,7 @@ The other checks in `verify-harness.sh` (Level 1 and 2 apart from the CI check, 
 
 ### Reading a failure
 
-Each case prints one line: `ok <case>` or `FAIL <case>: expected '<value>', got '<value>'`. A file with a failing case exits 1; in CI the job then marks the file with `::error file=<test file>::test failed`. `tests/shipped-checkpoints.sh` prints `SKIP: <tool> not installed` and exits 0 when `git`, `yq` or `jq` is missing, and `tests/hook-autosetup-checkpoint.sh` does the same without `yq` outside CI (with `CI=true` it fails instead). Such a run tested nothing: install the tool and run it again.
+Each case prints one line: `ok <case>` or `FAIL <case>: expected '<value>', got '<value>'`. A file with a failing case exits 1; in CI the job then marks the file with `::error file=<test file>::test failed`. `tests/shipped-checkpoints.sh` prints `SKIP: <tool> not installed` and exits 0 when `git`, `yq` or `jq` is missing, and `tests/hook-autosetup-checkpoint.sh` does the same without `yq` outside CI (with `CI=true` it fails instead). In `tests/verify-harness-runs.sh`, a case that needs a JSON parser (`jq`, `php` or `python3`) that is not installed prints `SKIP <case>: <tool> not installed` and the rest of the file runs; with `CI=true` the case prints `FAIL` and the file exits 1. A skipped run tested nothing: install the tool and run it again.
 
 ### Tests are required for new behaviour
 
