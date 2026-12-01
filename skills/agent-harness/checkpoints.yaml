@@ -89,14 +89,40 @@ mechanical:
   # `captainhook/hook-installer` is a composer PLUGIN: enabling it under
   # config.allow-plugins is what activates the git hooks on `composer install`,
   # and it leaves no post-install-cmd behind. Repos using it were reported as
-  # having no auto-activation at all. The quoted package name must be the key
-  # and true its value, so `: false`, a version constraint or the name inside
-  # another string does not satisfy the check. The three
-  # literal .husky shims collapse into globs — the same files plus any other
-  # shim, and it buys the line budget the new alternative needs.
+  # having no auto-activation at all. composer.json is read as JSON, the same
+  # test scripts/verify-harness.sh applies: allow-plugins permits the plugin
+  # (its entry is true, or allow-plugins is true) AND require or require-dev
+  # lists the package. A text match accepted `true` under `extra`, a plugin
+  # permitted but never installed, and missed a key and value on separate
+  # lines (#134). A multi-line pattern, because the runner refuses `&&`, `||`
+  # and `;` in a one-liner and screens a multi-line body as a script. With no
+  # jq, python3 or php the plugin case fails: unverifiable is never a pass.
   - id: AH-21
     type: command
-    pattern: "cat .envrc .husky/*.sh .husky/_/*.sh composer.json package.json 2>/dev/null | grep -qE 'hooksPath|core\\.hookspath|post-install-cmd|\"prepare\"|\"captainhook/hook-installer\" *: *true'"
+    pattern: |
+      cat .envrc .husky/*.sh .husky/_/*.sh composer.json package.json 2>/dev/null \
+        | grep -qE 'hooksPath|core\.hookspath|post-install-cmd|"prepare"' && exit 0
+      grep -qsF '"captainhook/hook-installer"' composer.json || exit 1
+      if command -v jq >/dev/null 2>&1; then
+        jq -e '(if type == "object" then . else {} end) as $j
+          | ($j.config | if type == "object" then .["allow-plugins"] else null end) as $a
+          | ($a == true or (($a | type) == "object" and $a["captainhook/hook-installer"] == true))
+            and ([$j.require, $j["require-dev"]] | any(type == "object" and has("captainhook/hook-installer")))' \
+          composer.json >/dev/null 2>&1
+      elif command -v python3 >/dev/null 2>&1; then
+        python3 -c '
+      import json, sys
+      p = "captainhook/hook-installer"
+      j = json.load(open("composer.json", encoding="utf-8"))
+      j = j if isinstance(j, dict) else {}
+      c = j.get("config") if isinstance(j.get("config"), dict) else {}
+      a = c.get("allow-plugins")
+      ok = a is True or (isinstance(a, dict) and a.get(p) is True)
+      sys.exit(0 if ok and any(isinstance(j.get(k), dict) and p in j[k] for k in ("require", "require-dev")) else 1)
+      ' >/dev/null 2>&1
+      else
+        exit 1
+      fi
     severity: warning
     desc: "Git hooks auto-activate on clone (.envrc, .husky, composer/npm install hook, or captainhook hook-installer)"
 
