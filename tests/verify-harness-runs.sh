@@ -146,16 +146,17 @@ UNVERIFIABLE="2|  ! Git hooks auto-setup not verifiable: composer.json names cap
 # A case whose parser or tool is not installed cannot run. Outside CI that is
 # a SKIP line; under CI=true it fails, so CI never passes without the case.
 check_tool() { # check_tool <name> <expected> <actual>
-    if [[ "$3" == MISSING:* ]]; then
+    local name="$1" expected="$2" actual="$3"
+    if [[ "$actual" == MISSING:* ]]; then
         if [[ "${CI:-}" == "true" ]]; then
-            echo "  FAIL $1: ${3#MISSING:} not installed"
+            echo "  FAIL $name: ${actual#MISSING:} not installed"
             fail=1
         else
-            echo "  SKIP $1: ${3#MISSING:} not installed"
+            echo "  SKIP $name: ${actual#MISSING:} not installed"
         fi
         return
     fi
-    check "$@"
+    check "$name" "$expected" "$actual"
 }
 for parser in jq php python3; do
     check_tool "$parser alone: enabled and required counts" "$VIA_PLUGIN" "$(with_only "$parser" on "$ENABLED")"
@@ -189,18 +190,24 @@ check "an escaped slash in the package name is the same key" \
 CI_VARS=(-u PLATFORM -u GITHUB_ACTIONS -u GITLAB_CI -u GITHUB_SERVER_URL
          -u GITHUB_API_URL -u FORGEJO_ACTIONS -u GITEA_ACTIONS)
 verify_in() { # verify_in <dir> [VAR=value ...] -- <verify args...>
-    local dir="$1"; shift
+    local dir="$1" arg; shift
     local -a assigns=()
-    while [[ $# -gt 0 && "$1" != "--" ]]; do assigns+=("$1"); shift; done
+    while [[ $# -gt 0 ]]; do
+        arg="$1"
+        [[ "$arg" == "--" ]] && break
+        assigns+=("$arg")
+        shift
+    done
     shift
     ( cd "$dir" && env "${CI_VARS[@]}" "${assigns[@]}" bash "$VERIFY" --format=text "$@" 2>&1 )
 }
 mk_plain() { # mk_plain <name> [origin url] -> dir with AGENTS.md and docs/ only
-    local d="$WORK/$1"
+    local name="$1" origin="${2:-}"
+    local d="$WORK/$name"
     mkdir -p "$d/docs"
-    printf '# %s\n\n## Commands\n' "$1" > "$d/AGENTS.md"
+    printf '# %s\n\n## Commands\n' "$name" > "$d/AGENTS.md"
     git init -q "$d"
-    [[ -n "${2:-}" ]] && git -C "$d" remote add origin "$2"
+    [[ -n "$origin" ]] && git -C "$d" remote add origin "$origin"
     printf '%s\n' "$d"
 }
 # The level-2 CI check names the file it wants, which shows the platform.

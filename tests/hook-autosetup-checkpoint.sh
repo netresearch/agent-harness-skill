@@ -54,11 +54,13 @@ check() { # check <name> <expected> <actual>
 # Each call gets a fresh directory: it runs in a command substitution, so a
 # counter incremented here would not survive to the next call.
 ah21() {
-    local d
+    local d file content
     d=$(mktemp -d "$WORK/repo.XXXXXX")
     while [[ $# -ge 2 ]]; do
-        mkdir -p "$(dirname "$d/$1")"
-        printf '%s\n' "$2" > "$d/$1"
+        file="$1"
+        content="$2"
+        mkdir -p "$(dirname "$d/$file")"
+        printf '%s\n' "$content" > "$d/$file"
         shift 2
     done
     # AH21_PATH, when set, is the only PATH the pattern sees.
