@@ -72,8 +72,9 @@ check "and the report is a complete one" "1" "$(verdict "$(mk_repo no-origin-2 n
 # captainhook/hook-installer activates the hooks as a composer plugin, with no
 # post-install-cmd. Only an enabled plugin counts: requiring the package or
 # listing it as `false` under allow-plugins activates nothing.
-hooks_via() { # hooks_via <name> <composer.json content> -> "<exit code>|<hooks line>"
-    local name="$1" content="$2" d out rc=0
+hooks_via() { # hooks_via <name> <composer.json content> [<file> <content> ...] -> "<exit code>|<hooks line>"
+    local name="$1" content="$2" d out rc=0 file body
+    shift 2
     d=$(mk_repo "hooks-$name" y)
     # Otherwise complete at every level, so the hooks check alone decides the
     # exit code: 0 when it passes, 2 when its warning is the only finding.
@@ -85,6 +86,14 @@ hooks_via() { # hooks_via <name> <composer.json content> -> "<exit code>|<hooks 
     printf '## Summary\n' > "$d/.github/pull_request_template.md"
     mkdir -p "$d/.harness" && printf 'skills: []\n' > "$d/.harness/checkpoints.yml"
     printf '%s\n' "$content" > "$d/composer.json"
+    # Further files, such as composer.lock or <vendor-dir>/composer/installed.json.
+    while [[ $# -ge 2 ]]; do
+        file="$1"
+        body="$2"
+        mkdir -p "$(dirname "$d/$file")"
+        printf '%s\n' "$body" > "$d/$file"
+        shift 2
+    done
     # PLANT_JSON_PY=1: the assessed repository ships a json.py that leaves a
     # marker and exits 42 when Python imports it from the working directory.
     if [[ -n "${PLANT_JSON_PY:-}" ]]; then
@@ -98,10 +107,11 @@ VIA_PLUGIN="0|  ✓ Git hooks auto-setup via captainhook/hook-installer (compose
 check "an enabled and required hook-installer plugin counts as hook auto-setup" \
     "$VIA_PLUGIN" \
     "$(hooks_via enabled '{"config": {"allow-plugins": {"captainhook/hook-installer": true}}, "require-dev": {"captainhook/hook-installer": "^1.0"}}')"
-# #134: the permission alone installs nothing. This case passed before #134;
-# the package must also be required for composer to run the plugin.
-check "an enabled plugin that no require lists does not count (#134)" \
-    "$NO_HOOKS" \
+# #137: a permitted plugin counts without a direct require entry when no
+# installed-package list exists, because it is usually required transitively.
+# #134 made this case fail; #137 reverses that.
+check "an enabled plugin that no require lists counts without a lock (#137)" \
+    "$VIA_PLUGIN" \
     "$(hooks_via enabled-not-required '{"config": {"allow-plugins": {"captainhook/hook-installer": true}}}')"
 # #134: key and value on separate lines are the same JSON.
 check "an enabled plugin with key and true on separate lines counts (#134)" \
@@ -125,12 +135,42 @@ check "nor does the plugin name with true inside another string" \
     "2|  ! No git hooks auto-setup detected (.envrc hooksPath, .husky/, a composer plugin installer, or composer.json post-install-cmd)" \
     "$(hooks_via in-string '{"description": "captainhook/hook-installer: true", "config": {"allow-plugins": {"captainhook/hook-installer": false}}}')"
 
+# #137: an installed-package list decides whether a permitted plugin is there.
+# The t3x-nr-image-optimize shape: allowed, required only through
+# netresearch/typo3-ci-workflows, vendor-dir .Build/vendor, no composer.lock.
+IMAGE_OPTIMIZE='{"require-dev": {"netresearch/typo3-ci-workflows": "^2.3.1"}, "config": {"vendor-dir": ".Build/vendor", "allow-plugins": {"captainhook/hook-installer": true, "typo3/class-alias-loader": true}}}'
+# Directly required, so a pass before #137 could come only from that entry.
+REQUIRED_BUILD='{"require-dev": {"captainhook/hook-installer": "^1.0"}, "config": {"vendor-dir": ".Build/vendor", "allow-plugins": {"captainhook/hook-installer": true}}}'
+LOCK_WITHOUT='{"packages": [{"name": "typo3/cms-core"}], "packages-dev": [{"name": "netresearch/typo3-ci-workflows"}]}'
+LOCK_WITH='{"packages": [{"name": "typo3/cms-core"}], "packages-dev": [{"name": "captainhook/hook-installer"}]}'
+INSTALLED_WITHOUT='{"packages": [{"name": "typo3/cms-core"}], "dev": true}'
+INSTALLED_WITH='{"packages": [{"name": "captainhook/hook-installer"}], "dev": true}'
+check "t3x-nr-image-optimize shape: allowed, transitive, no lock counts (#137)" \
+    "$VIA_PLUGIN" "$(hooks_via image-optimize "$IMAGE_OPTIMIZE")"
+check "allowed, composer.lock without the package does not count (#137)" \
+    "$NO_HOOKS" "$(hooks_via lock-without "$REQUIRED_BUILD" composer.lock "$LOCK_WITHOUT")"
+check "allowed, composer.lock with the package in packages-dev counts (#137)" \
+    "$VIA_PLUGIN" "$(hooks_via lock-with "$IMAGE_OPTIMIZE" composer.lock "$LOCK_WITH")"
+check "allowed, .Build/vendor installed.json without the package does not count (#137)" \
+    "$NO_HOOKS" "$(hooks_via installed-without "$REQUIRED_BUILD" .Build/vendor/composer/installed.json "$INSTALLED_WITHOUT")"
+check "allowed, .Build/vendor installed.json with the package counts (#137)" \
+    "$VIA_PLUGIN" "$(hooks_via installed-with "$IMAGE_OPTIMIZE" .Build/vendor/composer/installed.json "$INSTALLED_WITH")"
+check "allowed, vendor/ installed.json as a top-level array with the package counts (#137)" \
+    "$VIA_PLUGIN" "$(hooks_via installed-array '{"config": {"allow-plugins": true}}' vendor/composer/installed.json '[{"name": "captainhook/hook-installer"}]')"
+check "allowed, composer.lock with it but installed.json without it does not count (#137)" \
+    "$NO_HOOKS" "$(hooks_via lock-and-installed "$REQUIRED_BUILD" composer.lock "$LOCK_WITH" .Build/vendor/composer/installed.json "$INSTALLED_WITHOUT")"
+check "allowed, an unreadable composer.lock is no proof and does not count (#137)" \
+    "$NO_HOOKS" "$(hooks_via lock-unreadable "$REQUIRED_BUILD" composer.lock '{"packages": [')"
+check "not allowed, composer.lock with the package does not count" \
+    "$NO_HOOKS" "$(hooks_via lock-not-allowed '{"config": {"allow-plugins": {"captainhook/hook-installer": false}}}' composer.lock "$LOCK_WITH")"
+
 # jq is optional, so php and python3 stand in for it. Each parser alone must
 # reach the same verdicts, and with none of them the plugin case is reported
 # as not verifiable rather than passed. A bin directory holding only the
 # tools the script needs, plus at most one parser, stands in for PATH.
 with_only() { # with_only <parser|none> <name> <composer.json content> -> "<exit code>|<hooks line>"
     local parser="$1" name="$2" content="$3" bin tool path_dir
+    shift 3
     bin="$WORK/bin-$parser-$name"
     mkdir -p "$bin"
     for tool in bash git grep sed awk find sort wc tr date mkdir cat head dirname env "$parser"; do
@@ -138,7 +178,7 @@ with_only() { # with_only <parser|none> <name> <composer.json content> -> "<exit
         path_dir=$(type -P "$tool") || { echo "MISSING:$tool"; return; }
         ln -sf "$path_dir" "$bin/$tool"
     done
-    PATH="$bin" hooks_via "$parser-$name" "$content"
+    PATH="$bin" hooks_via "$parser-$name" "$content" "$@"
 }
 ENABLED='{"config": {"allow-plugins": {"captainhook/hook-installer": true}}, "require-dev": {"captainhook/hook-installer": "^1.0"}}'
 UNREQUIRED='{"config": {"allow-plugins": {"captainhook/hook-installer": true}}}'
@@ -160,7 +200,11 @@ check_tool() { # check_tool <name> <expected> <actual>
 }
 for parser in jq php python3; do
     check_tool "$parser alone: enabled and required counts" "$VIA_PLUGIN" "$(with_only "$parser" on "$ENABLED")"
-    check_tool "$parser alone: not required does not count" "$NO_HOOKS" "$(with_only "$parser" off "$UNREQUIRED")"
+    check_tool "$parser alone: not required, no lock counts (#137)" "$VIA_PLUGIN" "$(with_only "$parser" off "$UNREQUIRED")"
+    check_tool "$parser alone: composer.lock without the package does not count (#137)" "$NO_HOOKS" \
+        "$(with_only "$parser" lock-without "$REQUIRED_BUILD" composer.lock "$LOCK_WITHOUT")"
+    check_tool "$parser alone: .Build/vendor installed.json with the package counts (#137)" "$VIA_PLUGIN" \
+        "$(with_only "$parser" installed-with "$IMAGE_OPTIMIZE" .Build/vendor/composer/installed.json "$INSTALLED_WITH")"
     check_tool "$parser alone: invalid JSON is not verifiable" "$UNVERIFIABLE" "$(with_only "$parser" bad '{"captainhook/hook-installer": true')"
 done
 check_tool "no JSON parser: reported as not verifiable, never passed" \

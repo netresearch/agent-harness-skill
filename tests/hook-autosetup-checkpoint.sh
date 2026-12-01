@@ -9,8 +9,9 @@
 # same way, so the verdicts below are the ones an assessment reports.
 #
 # Its composer.json half must agree with scripts/verify-harness.sh: the
-# captainhook/hook-installer plugin counts only when config.allow-plugins
-# permits it AND require or require-dev lists the package (#134).
+# captainhook/hook-installer plugin counts when config.allow-plugins permits
+# it, unless composer.lock or <vendor-dir>/composer/installed.json exists and
+# does not list the package (#134, #137).
 
 set -uo pipefail
 
@@ -88,7 +89,9 @@ check "a .husky shim passes" pass "$(ah21 .husky/_/husky.sh 'git config core.hoo
 
 # The plugin, read as JSON (#134).
 check "enabled and required passes" pass "$(ah21 composer.json "$ENABLED")"
-check "enabled but not required fails (#134)" fail "$(ah21 composer.json "$UNREQUIRED")"
+# #137 reverses #134 here: without an installed-package list, a permitted
+# plugin counts, because it is usually required transitively.
+check "enabled, not required, no lock passes (#137)" pass "$(ah21 composer.json "$UNREQUIRED")"
 check "key and true on separate lines pass (#134)" pass \
     "$(ah21 composer.json '{"config": {"allow-plugins": {"captainhook/hook-installer":
 true}}, "require-dev": {"captainhook/hook-installer": "^1.0"}}')"
@@ -101,6 +104,35 @@ check "disabled plugin fails" fail \
 check "invalid JSON fails" fail "$(ah21 composer.json '{"captainhook/hook-installer": true')"
 check "an escaped slash in the package name is the same key" pass \
     "$(ah21 composer.json '{"config": {"allow-plugins": {"captainhook\/hook-installer": true}}, "require-dev": {"captainhook\/hook-installer": "^1.0"}}')"
+
+# #137: an installed-package list decides whether a permitted plugin is there.
+# The t3x-nr-image-optimize shape: allowed, required only through
+# netresearch/typo3-ci-workflows, vendor-dir .Build/vendor, no composer.lock.
+IMAGE_OPTIMIZE='{"require-dev": {"netresearch/typo3-ci-workflows": "^2.3.1"}, "config": {"vendor-dir": ".Build/vendor", "allow-plugins": {"captainhook/hook-installer": true, "typo3/class-alias-loader": true}}}'
+# Directly required, so a pass before #137 could come only from that entry.
+REQUIRED_BUILD='{"require-dev": {"captainhook/hook-installer": "^1.0"}, "config": {"vendor-dir": ".Build/vendor", "allow-plugins": {"captainhook/hook-installer": true}}}'
+LOCK_WITHOUT='{"packages": [{"name": "typo3/cms-core"}], "packages-dev": [{"name": "netresearch/typo3-ci-workflows"}]}'
+LOCK_WITH='{"packages": [{"name": "typo3/cms-core"}], "packages-dev": [{"name": "captainhook/hook-installer"}]}'
+INSTALLED_WITHOUT='{"packages": [{"name": "typo3/cms-core"}], "dev": true}'
+INSTALLED_WITH='{"packages": [{"name": "captainhook/hook-installer"}], "dev": true}'
+check "t3x-nr-image-optimize shape: allowed, transitive, no lock passes (#137)" pass \
+    "$(ah21 composer.json "$IMAGE_OPTIMIZE")"
+check "allowed, composer.lock without the package fails (#137)" fail \
+    "$(ah21 composer.json "$REQUIRED_BUILD" composer.lock "$LOCK_WITHOUT")"
+check "allowed, composer.lock with the package in packages-dev passes (#137)" pass \
+    "$(ah21 composer.json "$IMAGE_OPTIMIZE" composer.lock "$LOCK_WITH")"
+check "allowed, .Build/vendor installed.json without the package fails (#137)" fail \
+    "$(ah21 composer.json "$REQUIRED_BUILD" .Build/vendor/composer/installed.json "$INSTALLED_WITHOUT")"
+check "allowed, .Build/vendor installed.json with the package passes (#137)" pass \
+    "$(ah21 composer.json "$IMAGE_OPTIMIZE" .Build/vendor/composer/installed.json "$INSTALLED_WITH")"
+check "allowed, vendor/ installed.json as a top-level array with the package passes (#137)" pass \
+    "$(ah21 composer.json '{"config": {"allow-plugins": true}}' vendor/composer/installed.json '[{"name": "captainhook/hook-installer"}]')"
+check "allowed, composer.lock with it but installed.json without it fails (#137)" fail \
+    "$(ah21 composer.json "$REQUIRED_BUILD" composer.lock "$LOCK_WITH" .Build/vendor/composer/installed.json "$INSTALLED_WITHOUT")"
+check "allowed, an unreadable composer.lock fails (#137)" fail \
+    "$(ah21 composer.json "$REQUIRED_BUILD" composer.lock '{"packages": [')"
+check "not allowed, composer.lock with the package fails" fail \
+    "$(ah21 composer.json '{"config": {"allow-plugins": {"captainhook/hook-installer": false}}}' composer.lock "$LOCK_WITH")"
 
 # Each parser alone reaches the same verdicts; with none, the plugin case
 # fails, because a check that cannot read the file has not seen a pass.
@@ -117,7 +149,11 @@ only() { # only <jq|python3|none> <content> [<file> <content> ...] -> pass|fail
 }
 for parser in jq python3; do
     check "$parser alone: enabled and required passes" pass "$(only "$parser" "$ENABLED")"
-    check "$parser alone: not required fails" fail "$(only "$parser" "$UNREQUIRED")"
+    check "$parser alone: not required, no lock passes (#137)" pass "$(only "$parser" "$UNREQUIRED")"
+    check "$parser alone: composer.lock without the package fails (#137)" fail \
+        "$(only "$parser" "$REQUIRED_BUILD" composer.lock "$LOCK_WITHOUT")"
+    check "$parser alone: .Build/vendor installed.json with the package passes (#137)" pass \
+        "$(only "$parser" "$IMAGE_OPTIMIZE" .Build/vendor/composer/installed.json "$INSTALLED_WITH")"
 done
 check "no JSON parser: the plugin case fails" fail "$(only none "$ENABLED")"
 # The pattern runs with the assessed repository as its working directory.
