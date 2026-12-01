@@ -102,7 +102,7 @@ mechanical:
     pattern: |
       cat .envrc .husky/*.sh .husky/_/*.sh composer.json package.json 2>/dev/null \
         | grep -qE 'hooksPath|core\.hookspath|post-install-cmd|"prepare"' && exit 0
-      grep -qsF '"captainhook/hook-installer"' composer.json || exit 1
+      test -f composer.json || exit 1
       if command -v jq >/dev/null 2>&1; then
         jq -e '(if type == "object" then . else {} end) as $j
           | ($j.config | if type == "object" then .["allow-plugins"] else null end) as $a

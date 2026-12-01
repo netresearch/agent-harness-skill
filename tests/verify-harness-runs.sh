@@ -145,6 +145,12 @@ for parser in jq php python3; do
 done
 check "no JSON parser: reported as not verifiable, never passed" \
     "$UNVERIFIABLE" "$(with_only none on "$ENABLED")"
+check "no JSON parser: a composer.json without the package is a plain miss" \
+    "$NO_HOOKS" "$(with_only none plain '{"require": {"php": "^8.2"}}')"
+# JSON may write the slash as \/; a parser reads the same key.
+check "an escaped slash in the package name is the same key" \
+    "$VIA_PLUGIN" \
+    "$(hooks_via escaped-slash '{"config": {"allow-plugins": {"captainhook\/hook-installer": true}}, "require-dev": {"captainhook\/hook-installer": "^1.0"}}')"
 
 # --- platform detection and CI file discovery (#132, #133) -------------------
 # Each run clears the variables a CI runner exports, so a case decides its

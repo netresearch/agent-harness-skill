@@ -371,8 +371,9 @@ check_architecture_doc() {
 #     - local: 'path'
 #     - { local: 'path' }
 # GitLab resolves a local path from the repository root, so a leading `/` is
-# dropped, and `*` globs are expanded. `local:` takes a single path in GitLab;
-# the list form `local: [a, b]` is read as well, as it always was.
+# dropped, and `*` globs are expanded. The GitLab CI reference shows one path
+# per `local:` and does not document a list; the inline list `local: [a, b]`
+# is read as it always was, a nested block list under `local:` is not.
 # Skips PCRE (-P) and lookaround for BSD/macOS grep portability: the script
 # depends on coreutils and git only.
 gitlab_ci_files() {
@@ -546,11 +547,11 @@ check_hooks_autosetup() {
 # not, and 2 when that cannot be decided: no JSON parser, or invalid JSON.
 # The file is read as JSON, not grepped: a text match accepted `true` under
 # `extra` and missed a key and value on separate lines.
-# jq is optional (see the header), so php and python3 stand in for it; a file
-# that does not name the package is answered without any of them.
+# jq is optional (see the header), so php and python3 stand in for it. Only
+# when no parser can read the file does a text search decide between 1 and 2:
+# a file that never names the package has no plugin to verify.
 composer_hook_installer_enabled() {
     local pkg="captainhook/hook-installer" rc=0
-    grep -qF "\"${pkg}\"" "$COMPOSER_JSON" || return 1
     if command -v jq >/dev/null 2>&1; then
         jq -e --arg p "$pkg" '
             (if type == "object" then . else {} end) as $j
@@ -590,10 +591,12 @@ required = any(isinstance(j.get(k), dict) and p in j[k] for k in ("require", "re
 sys.exit(0 if allowed and required else 1)
 ' "$COMPOSER_JSON" "$pkg" >/dev/null 2>&1 || rc=$?
     else
-        return 2
+        rc=2
     fi
     (( rc <= 1 )) && return "$rc"
-    return 2
+    # JSON may escape the slash, so both spellings name the package.
+    grep -qE 'captainhook\\?/hook-installer' "$COMPOSER_JSON" && return 2
+    return 1
 }
 
 check_pr_template() {

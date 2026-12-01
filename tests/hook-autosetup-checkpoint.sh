@@ -94,6 +94,8 @@ check "allow-plugins true as a whole with the package required passes (#134)" pa
 check "disabled plugin fails" fail \
     "$(ah21 composer.json '{"config": {"allow-plugins": {"captainhook/hook-installer": false}}, "require-dev": {"captainhook/hook-installer": "^1.0"}}')"
 check "invalid JSON fails" fail "$(ah21 composer.json '{"captainhook/hook-installer": true')"
+check "an escaped slash in the package name is the same key" pass \
+    "$(ah21 composer.json '{"config": {"allow-plugins": {"captainhook\/hook-installer": true}}, "require-dev": {"captainhook\/hook-installer": "^1.0"}}')"
 
 # Each parser alone reaches the same verdicts; with none, the plugin case
 # fails, because a check that cannot read the file has not seen a pass.
