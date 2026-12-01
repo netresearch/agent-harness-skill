@@ -52,14 +52,15 @@ All four run on every pull request to `main`.
 ### What the tests cover
 
 - `tests/shipped-checkpoints.sh` runs `skills/agent-harness/scripts/run-shipped-checkpoints.sh` against a stub checkpoint runner and passes without network access. It asserts the exit code and the output for a passing skill, a failing checkpoint of severity `error` (gates) and of severity `warning` (does not gate), a blocked checkpoint, a skill that does not apply, and every broken declaration (a file that does not parse, no `skills` list, missing file, unfetchable repository, entry without `ref`). It also runs `verify-harness.sh` on four fixture repositories and asserts the severity of the `.harness/checkpoints.yml` finding for each combination of declaration and CI job.
-- `tests/verify-harness-runs.sh` asserts that `skills/agent-harness/scripts/verify-harness.sh` prints a complete report in a repository with and without an `origin` remote.
+- `tests/verify-harness-runs.sh` asserts that `skills/agent-harness/scripts/verify-harness.sh` prints a complete report in a repository with and without an `origin` remote. It also asserts the verdicts of the hooks check for the `captainhook/hook-installer` plugin, with jq, php or python3 as the only JSON parser and with none; the platform detected from the remote's host and from the CI variables of GitHub, GitHub Enterprise Server, Forgejo and Gitea; the GitLab `include: local` forms; where the shipped-checkpoint check finds the runner, and that a comment naming it does not count; and the `.github/PULL_REQUEST_TEMPLATE.md` path on Forgejo/Gitea.
+- `tests/hook-autosetup-checkpoint.sh` runs the pattern of checkpoint AH-21 from `skills/agent-harness/checkpoints.yaml` with `bash`, as the assessment runner runs a multi-line pattern, and asserts pass or fail for each way of activating the hooks, including the `captainhook/hook-installer` cases of `verify-harness.sh`.
 - `tests/build-pre-commit-hook.sh` runs `Build/hooks/pre-commit` against fixture skills and asserts that it accepts a body of 500 lines, rejects one of 501 lines, accepts this repository's `SKILL.md`, and rejects a staged line with trailing whitespace.
 
-The other checks in `verify-harness.sh` (Level 1 and 2, drift, hooks, PR template) have no test of their own.
+The other checks in `verify-harness.sh` (Level 1 and 2 apart from the CI check, drift, the other hook mechanisms, the PR template on GitHub and GitLab) have no test of their own.
 
 ### Reading a failure
 
-Each case prints one line: `ok <case>` or `FAIL <case>: expected '<value>', got '<value>'`. A file with a failing case exits 1; in CI the job then marks the file with `::error file=<test file>::test failed`. `tests/shipped-checkpoints.sh` prints `SKIP: <tool> not installed` and exits 0 when `git`, `yq` or `jq` is missing. Such a run tested nothing: install the tool and run it again.
+Each case prints one line: `ok <case>` or `FAIL <case>: expected '<value>', got '<value>'`. A file with a failing case exits 1; in CI the job then marks the file with `::error file=<test file>::test failed`. `tests/shipped-checkpoints.sh` prints `SKIP: <tool> not installed` and exits 0 when `git`, `yq` or `jq` is missing, and `tests/hook-autosetup-checkpoint.sh` does the same without `yq` outside CI (with `CI=true` it fails instead). In `tests/verify-harness-runs.sh`, a case that needs a JSON parser (`jq`, `php` or `python3`) that is not installed prints `SKIP <case>: <tool> not installed` and the rest of the file runs; with `CI=true` the case prints `FAIL` and the file exits 1. A skipped run tested nothing: install the tool and run it again.
 
 ### Tests are required for new behaviour
 
