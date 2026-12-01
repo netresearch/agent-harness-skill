@@ -385,7 +385,9 @@ gitlab_ci_files() {
         [[ -z "$inc_pattern" ]] && continue
         # shellcheck disable=SC2086  # word splitting and globbing are the point
         for inc_file in $inc_pattern; do
-            [[ -f "$inc_file" ]] && printf '%s\n' "$inc_file"
+            # `./` keeps a name such as `-i` from reading as an option to
+            # the sed and grep calls that receive it.
+            [[ -f "$inc_file" ]] && printf './%s\n' "$inc_file"
         done
     done < <(awk '
         { line = $0; sub(/[[:space:]]+#.*/, "", line) }
@@ -433,7 +435,7 @@ check_shipped_checkpoints() {
     # The process substitution keeps sed's SIGPIPE, when grep -q stops
     # reading early, out of the pipefail status.
     if (( ${#files[@]} > 0 )) \
-        && grep -q "$runner" < <(sed -E 's/(^|[[:space:]])#.*$//' "${files[@]}"); then
+        && grep -q "$runner" < <(sed -E 's/(^|[[:space:]])#.*$//' -- "${files[@]}"); then
         wired=true
     fi
 
@@ -456,7 +458,7 @@ check_ci_workflow() {
             # Search root file and all include:local files for harness job
             local found_harness=false ci_file
             while IFS= read -r ci_file; do
-                if grep -qE "harness-verify|verify-harness" "$ci_file"; then
+                if grep -qE "harness-verify|verify-harness" -- "$ci_file"; then
                     found_harness=true
                     break
                 fi
@@ -563,7 +565,15 @@ composer_hook_installer_enabled() {
         grep -qE 'captainhook\\?/hook-installer' "$COMPOSER_JSON" && return 2
         return 1
     fi
-    for list in composer.lock "${vendor%/}/composer/installed.json"; do
+    # vendor-dir comes from the assessed repository. One that starts with `-`
+    # or `/` or contains `..` points outside the repository or reads as an
+    # option, so it is treated as having no installed.json.
+    local -a lists=(./composer.lock)
+    case "$vendor" in
+        -* | /* | *..*) ;;
+        *) lists+=("./${vendor%/}/composer/installed.json") ;;
+    esac
+    for list in "${lists[@]}"; do
         [[ -f "$list" ]] || continue
         composer_json_query list "$list" >/dev/null || return 1
     done
@@ -622,7 +632,7 @@ composer_json_query() {
                 if (is_array($e) && ($e["name"] ?? null) === $p) { exit(0); }
             }
             exit(1);
-        ' "$file" "$pkg" "$mode" 2>/dev/null || rc=$?
+        ' -- "$file" "$pkg" "$mode" 2>/dev/null || rc=$?
     elif command -v python3 >/dev/null 2>&1; then
         # -I (isolated): the working directory is the assessed repository, and
         # without it `import json` would load a json.py placed there.

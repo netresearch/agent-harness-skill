@@ -100,7 +100,9 @@ mechanical:
   # lines (#134). A multi-line pattern, because the runner refuses `&&`, `||`
   # and `;` in a one-liner and screens a multi-line body as a script. With
   # neither jq nor python3, or a list that cannot be read, the plugin case
-  # fails: unverifiable is never a pass.
+  # fails: unverifiable is never a pass. A vendor-dir that starts with `-` or
+  # `/` or contains `..` is treated as having no installed.json: it points
+  # outside the repository or would read as an option.
   # python3 runs isolated (-I): the working directory is the assessed
   # repository, and `import json` would otherwise load a json.py placed there.
   - id: AH-21
@@ -116,7 +118,10 @@ mechanical:
           | if $a == true or (($a | type) == "object" and $a["captainhook/hook-installer"] == true)
             then ($c["vendor-dir"] | if type == "string" and . != "" then . else "vendor" end)
             else false end' composer.json 2>/dev/null) || exit 1
-        for list in composer.lock "${vendor%/}/composer/installed.json"; do
+        installed="./${vendor%/}/composer/installed.json"
+        case "$vendor" in -* | /* | *..*) installed="" ;; esac
+        for list in ./composer.lock "$installed"; do
+          test -n "$list" || continue
           test -f "$list" || continue
           jq -e '(if type == "array" then .
               elif type == "object" then ([.packages, .["packages-dev"]] | map(arrays) | add // [])
@@ -135,7 +140,10 @@ mechanical:
       if not (a is True or (isinstance(a, dict) and a.get(p) is True)):
           sys.exit(1)
       v = c.get("vendor-dir") if isinstance(c.get("vendor-dir"), str) and c.get("vendor-dir") else "vendor"
-      for f in ("composer.lock", os.path.join(v, "composer", "installed.json")):
+      lists = ["composer.lock"]
+      if not (v.startswith(("-", "/")) or ".." in v):
+          lists.append(os.path.join(".", v, "composer", "installed.json"))
+      for f in lists:
           if not os.path.isfile(f):
               continue
           d = json.load(open(f, encoding="utf-8"))

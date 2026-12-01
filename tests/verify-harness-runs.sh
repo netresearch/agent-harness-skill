@@ -163,6 +163,17 @@ check "allowed, an unreadable composer.lock is no proof and does not count (#137
     "$NO_HOOKS" "$(hooks_via lock-unreadable "$REQUIRED_BUILD" composer.lock '{"packages": [')"
 check "not allowed, composer.lock with the package does not count" \
     "$NO_HOOKS" "$(hooks_via lock-not-allowed '{"config": {"allow-plugins": {"captainhook/hook-installer": false}}}' composer.lock "$LOCK_WITH")"
+# config.vendor-dir is chosen by the assessed repository. One that starts with
+# `-` would reach the parser as an option, one with `..` points outside the
+# repository; both are treated as having no installed.json. Each fixture
+# places an installed.json without the package where that vendor-dir points,
+# so reading it would turn the verdict into a miss.
+VENDOR_DASH='{"require-dev": {"captainhook/hook-installer": "^1.0"}, "config": {"vendor-dir": "-e", "allow-plugins": {"captainhook/hook-installer": true}}}'
+VENDOR_OUTSIDE='{"require-dev": {"captainhook/hook-installer": "^1.0"}, "config": {"vendor-dir": "../outside", "allow-plugins": {"captainhook/hook-installer": true}}}'
+check "vendor-dir -e is ignored, not passed as an option" \
+    "$VIA_PLUGIN" "$(hooks_via vendor-dash "$VENDOR_DASH" -e/composer/installed.json "$INSTALLED_WITHOUT")"
+check "vendor-dir ../outside is ignored, not read outside the repository" \
+    "$VIA_PLUGIN" "$(hooks_via vendor-outside "$VENDOR_OUTSIDE" ../outside/composer/installed.json "$INSTALLED_WITHOUT")"
 
 # jq is optional, so php and python3 stand in for it. Each parser alone must
 # reach the same verdicts, and with none of them the plugin case is reported
@@ -205,6 +216,8 @@ for parser in jq php python3; do
         "$(with_only "$parser" lock-without "$REQUIRED_BUILD" composer.lock "$LOCK_WITHOUT")"
     check_tool "$parser alone: .Build/vendor installed.json with the package counts (#137)" "$VIA_PLUGIN" \
         "$(with_only "$parser" installed-with "$IMAGE_OPTIMIZE" .Build/vendor/composer/installed.json "$INSTALLED_WITH")"
+    check_tool "$parser alone: vendor-dir -e is ignored" "$VIA_PLUGIN" \
+        "$(with_only "$parser" vendor-dash "$VENDOR_DASH" -e/composer/installed.json "$INSTALLED_WITHOUT")"
     check_tool "$parser alone: invalid JSON is not verifiable" "$UNVERIFIABLE" "$(with_only "$parser" bad '{"captainhook/hook-installer": true')"
 done
 check_tool "no JSON parser: reported as not verifiable, never passed" \
@@ -347,6 +360,23 @@ check "a runner in a trailing comment is not wiring" \
 printf 'jobs:\n  cp:\n    steps:\n      - run: bash run-shipped-checkpoints.sh\n' > "$r/.github/workflows/checkpoints.yml"
 check "a runner in a run step is wiring" \
     "$RUNS" "$(verify_in "$r" PLATFORM=github -- | shipped_line)"
+
+# An include: local path is a file name the assessed repository chooses. One
+# named `-i` must reach sed and grep as a file, not as `sed -i`, which would
+# rewrite the CI files in place. stdin is /dev/null, so a grep that took the
+# name as an option cannot wait for input.
+r=$(with_declaration dash-include)
+printf "# harness config\ninclude:\n  - local: '-i'\n" > "$r/.gitlab-ci.yml"
+printf 'harness-checkpoints:\n  script: bash run-shipped-checkpoints.sh\n' > "$r/-i"
+dash_include() { # dash_include <dir> -> "<shipped line>|ci files unchanged:<yes|no>"
+    local dir="$1" before after line
+    before=$(cd "$dir" && sha256sum -- .gitlab-ci.yml ./-i)
+    line=$(verify_in "$dir" PLATFORM=gitlab -- </dev/null | shipped_line)
+    after=$(cd "$dir" && sha256sum -- .gitlab-ci.yml ./-i)
+    printf '%s|ci files unchanged:%s\n' "$line" "$([[ "$before" == "$after" ]] && echo yes || echo no)"
+}
+check "an include: local file named -i is read, not taken as an option" \
+    "$RUNS|ci files unchanged:yes" "$(dash_include "$r")"
 
 # Forgejo and Gitea both read .github/PULL_REQUEST_TEMPLATE.md (#133 comment).
 r=$(mk_plain forgejo-upper-template)

@@ -133,6 +133,17 @@ check "allowed, an unreadable composer.lock fails (#137)" fail \
     "$(ah21 composer.json "$REQUIRED_BUILD" composer.lock '{"packages": [')"
 check "not allowed, composer.lock with the package fails" fail \
     "$(ah21 composer.json '{"config": {"allow-plugins": {"captainhook/hook-installer": false}}}' composer.lock "$LOCK_WITH")"
+# config.vendor-dir is chosen by the assessed repository. One that starts with
+# `-` would reach jq as an option, one with `..` points outside the
+# repository; both are treated as having no installed.json. Each fixture
+# places an installed.json without the package where that vendor-dir points,
+# so reading it would turn the verdict into a fail.
+VENDOR_DASH='{"require-dev": {"captainhook/hook-installer": "^1.0"}, "config": {"vendor-dir": "-e", "allow-plugins": {"captainhook/hook-installer": true}}}'
+VENDOR_OUTSIDE='{"require-dev": {"captainhook/hook-installer": "^1.0"}, "config": {"vendor-dir": "../outside", "allow-plugins": {"captainhook/hook-installer": true}}}'
+check "vendor-dir -e is ignored, not passed as an option" pass \
+    "$(ah21 composer.json "$VENDOR_DASH" -e/composer/installed.json "$INSTALLED_WITHOUT")"
+check "vendor-dir ../outside is ignored, not read outside the repository" pass \
+    "$(ah21 composer.json "$VENDOR_OUTSIDE" ../outside/composer/installed.json "$INSTALLED_WITHOUT")"
 
 # Each parser alone reaches the same verdicts; with none, the plugin case
 # fails, because a check that cannot read the file has not seen a pass.
@@ -154,6 +165,8 @@ for parser in jq python3; do
         "$(only "$parser" "$REQUIRED_BUILD" composer.lock "$LOCK_WITHOUT")"
     check "$parser alone: .Build/vendor installed.json with the package passes (#137)" pass \
         "$(only "$parser" "$IMAGE_OPTIMIZE" .Build/vendor/composer/installed.json "$INSTALLED_WITH")"
+    check "$parser alone: vendor-dir -e is ignored" pass \
+        "$(only "$parser" "$VENDOR_DASH" -e/composer/installed.json "$INSTALLED_WITHOUT")"
 done
 check "no JSON parser: the plugin case fails" fail "$(only none "$ENABLED")"
 # The pattern runs with the assessed repository as its working directory.
