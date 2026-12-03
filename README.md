@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
-<!-- SPDX-FileCopyrightText: Netresearch DTT GmbH -->
+<!-- SPDX-FileCopyrightText: Lufox Digital GmbH -->
 
 # Agent Harness Skill
 
@@ -221,4 +221,4 @@ Split licensing:
 - **Code** (scripts, workflows, configs): [MIT](LICENSE-MIT)
 - **Content** (skills, references, docs): [CC-BY-SA-4.0](LICENSE-CC-BY-SA-4.0)
 
-Copyright (c) 2026 Netresearch DTT GmbH
+Copyright (c) 2026 [Lufox Digital GmbH](https://www.lufox.de/)
