@@ -386,6 +386,22 @@ check "Forgejo/Gitea: .github/PULL_REQUEST_TEMPLATE.md counts" \
     "  ✓ PR template exists (.github/PULL_REQUEST_TEMPLATE.md)" \
     "$(verify_in "$r" PLATFORM=forgejo -- | grep -F 'PR template' || true)"
 
+# Built-in composer commands named in AGENTS.md are not scripts and need no
+# entry in composer.json; a user-defined script does.
+composer_line() { grep -E 'composer scripts verified|no matching composer.json script' || true; }
+r=$(mk_plain composer-builtins)
+printf '%s\n' "\`composer install\`" "\`composer test\`" >> "$r/AGENTS.md"
+printf '{"scripts": {"test": "phpunit"}}\n' > "$r/composer.json"
+check "a built-in composer command is not looked up as a script" \
+    "  ✓ All composer scripts verified (2 scripts)" \
+    "$(verify_in "$r" PLATFORM=github -- | composer_line)"
+r=$(mk_plain composer-missing-script)
+printf '%s\n' "\`composer install\`" "\`composer lint\`" >> "$r/AGENTS.md"
+printf '{"scripts": {"test": "phpunit"}}\n' > "$r/composer.json"
+check "a user-defined composer script without an entry is reported" \
+    "  ! composer lint: no matching composer.json script (warning)" \
+    "$(verify_in "$r" PLATFORM=github -- | composer_line)"
+
 echo
 if [[ "$fail" -eq 0 ]]; then
     echo "All verify-harness tests passed"
