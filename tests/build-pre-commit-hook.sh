@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# SPDX-FileCopyrightText: Netresearch DTT GmbH
+# SPDX-FileCopyrightText: Lufox Digital GmbH
 # tests/build-pre-commit-hook.sh — Build/hooks/pre-commit must enforce the
 # SKILL.md limit that validate-skill.sh enforces, not a stricter one.
 #

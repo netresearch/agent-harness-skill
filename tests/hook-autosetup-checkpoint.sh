@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# SPDX-FileCopyrightText: Netresearch DTT GmbH
+# SPDX-FileCopyrightText: Lufox Digital GmbH
 # tests/hook-autosetup-checkpoint.sh — run checkpoint AH-21 against fixtures.
 #
 # AH-21 is a multi-line pattern. The assessment runner screens such a body as
