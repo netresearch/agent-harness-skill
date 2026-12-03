@@ -10,8 +10,7 @@
 # same way.
 #
 # The fixtures hold no word of the command list other than the one a case is
-# about: the list's bare `pyright` also matches "Copyright", so an SPDX
-# header in a fixture would decide the verdict instead of the case.
+# about.
 
 set -uo pipefail
 
@@ -98,6 +97,13 @@ check "CI with only safety check passes (no fast-check command)" pass \
     "$(ah36 "$CI_FILE" '      - run: safety check')"
 check "hook with only pretty check does not count for CI's ty check" fail \
     "$(ah36 "$CI_FILE" "$CI_TY" "$HOOK_FILE" '        entry: echo pretty check')"
+
+# pyright is a command; the same letters inside "Copyright" are not.
+check "CI with pyright and no hook fails" fail "$(ah36 "$CI_FILE" '      - run: pyright src')"
+check "CI with only an SPDX Copyright header passes (no fast-check command)" pass \
+    "$(ah36 "$CI_FILE" '# SPDX-FileCopyrightText: Example')"
+check "hook with only an SPDX Copyright header does not count for CI's ty check" fail \
+    "$(ah36 "$CI_FILE" "$CI_TY" "$HOOK_FILE" '# SPDX-FileCopyrightText: Example')"
 
 echo
 if [[ "$fail" -eq 0 ]]; then

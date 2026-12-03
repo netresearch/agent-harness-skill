@@ -256,14 +256,16 @@ mechanical:
   # K5 matches ty (Astral's type checker) by its command `ty check`. A bare
   # `ty` would match "type" and "pretty" in every workflow, so the word needs a
   # left boundary; `\b` and `\<` are not POSIX ERE, hence the bracket class.
+  # pyright sits in K5 for the same reason: in K2 it matched "Copyright", so an
+  # SPDX header made any workflow or hook config count as a fast-check command.
   - id: AH-36
     type: script
     pattern: |
       K1='composer ci:|golangci-lint|go vet|gofmt|validate-skill|validate\.yml'
-      K2='markdownlint|yamllint|biome|eslint|tsc|ruff|black|mypy|pyright'
+      K2='markdownlint|yamllint|biome|eslint|tsc|ruff|black|mypy'
       K3='prettier|stylelint|cargo clippy|cargo fmt|phpstan|psalm|rector'
       K4='php-cs-fixer|phpcs|make lint|make site-lint|make cgl|make phpstan'
-      K5='(^|[^[:alnum:]_])ty check'
+      K5='(^|[^[:alnum:]_])(ty check|pyright)'
       K="($K1|$K2|$K3|$K4|$K5)"
       H='captainhook.json .githooks/ .husky/ lefthook.yml lefthook.yaml'
       H="$H .lefthook.yml .pre-commit-config.yaml"
