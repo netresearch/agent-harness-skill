@@ -14,7 +14,7 @@ Agent skill for bootstrapping, verifying, and enforcing agent-harness infrastruc
 - [skills/agent-harness/references/](skills/agent-harness/references/) — Maturity levels, skill integration map, enforcement mechanisms, ADRs
 - [skills/agent-harness/templates/](skills/agent-harness/templates/) — Files the bootstrap mode copies into a repository
 - [skills/agent-harness/evals/](skills/agent-harness/evals/) — Review-integration text regressions and labelled selection queries; not proof of live model behavior
-- [tests/](tests/) — Tests that execute the two scripts, checkpoint AH-21 and `Build/hooks/pre-commit`
+- [tests/](tests/) — Tests that execute the two scripts, checkpoints AH-21 and AH-36 and `Build/hooks/pre-commit`
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Architecture overview
 - [docs/SECURITY-ASSURANCE.md](docs/SECURITY-ASSURANCE.md) — Security assurance case
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Setup, tests, test policy
@@ -24,7 +24,7 @@ Agent skill for bootstrapping, verifying, and enforcing agent-harness infrastruc
 There is no Makefile. Run from the repository root:
 
 - `pre-commit run --all-files` — Hooks from `.pre-commit-config.yaml`: YAML, Markdown and ShellCheck linting, skill validation, version parity
-- `bash tests/shipped-checkpoints.sh`, `bash tests/verify-harness-runs.sh`, `bash tests/hook-autosetup-checkpoint.sh` and `bash tests/build-pre-commit-hook.sh` — Test suite (CI: `.github/workflows/tests.yml`)
+- `bash tests/shipped-checkpoints.sh`, `bash tests/verify-harness-runs.sh`, `bash tests/hook-autosetup-checkpoint.sh`, `bash tests/fast-check-parity-checkpoint.sh` and `bash tests/build-pre-commit-hook.sh` — Test suite (CI: `.github/workflows/tests.yml`)
 - `bash skills/agent-harness/scripts/verify-harness.sh` — Run the verification script against this repository
 
 ## Rules

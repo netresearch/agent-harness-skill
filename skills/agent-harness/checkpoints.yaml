@@ -253,6 +253,9 @@ mechanical:
   # literal-block line that STARTS with `||` is a bash syntax error, so the `||`
   # moves to the end of its left operand. `| head -1` dropped — head exits 0 on
   # empty input and only masks the status `grep -q` already carries.
+  # K5 matches ty (Astral's type checker) by its command `ty check`. A bare
+  # `ty` would match "type" and "pretty" in every workflow, so the word needs a
+  # left boundary; `\b` and `\<` are not POSIX ERE, hence the bracket class.
   - id: AH-36
     type: script
     pattern: |
@@ -260,7 +263,8 @@ mechanical:
       K2='markdownlint|yamllint|biome|eslint|tsc|ruff|black|mypy|pyright'
       K3='prettier|stylelint|cargo clippy|cargo fmt|phpstan|psalm|rector'
       K4='php-cs-fixer|phpcs|make lint|make site-lint|make cgl|make phpstan'
-      K="($K1|$K2|$K3|$K4)"
+      K5='(^|[^[:alnum:]_])ty check'
+      K="($K1|$K2|$K3|$K4|$K5)"
       H='captainhook.json .githooks/ .husky/ lefthook.yml lefthook.yaml'
       H="$H .lefthook.yml .pre-commit-config.yaml"
       ! grep -rlE "$K" .github/workflows .gitlab-ci.yml 2>/dev/null | grep -q . ||
