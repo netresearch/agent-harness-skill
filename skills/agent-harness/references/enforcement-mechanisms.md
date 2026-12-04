@@ -13,7 +13,7 @@ permissions; server-side enforcement does not mean that nobody can bypass it.
 The mechanisms below are ordered by strength, and the reason the list starts
 where it does is measurable: **text an agent reads does not enforce anything,
 including the text inside a skill.** Four levers were measured in
-[netresearch/agent-system-evals](https://github.com/netresearch/agent-system-evals)
+[netresearch/agent-system-evals](https://github.com/lufox-digital/agent-system-evals)
 on `claude-haiku-4-5-20251001`, each on the case that motivated it, each against
 an unchanged control arm.
 
@@ -801,7 +801,7 @@ The project checkpoint must run a suitable domain verifier against the actual
 property, configuration and target inputs. For model claims, that verifier must
 interpret the native completed search, intended negative trace and reachability
 controls; schema validity or a self-reported aggregate success flag is not a
-substitute. When the [Formal Model Checking skill](https://github.com/netresearch/formal-model-checking-skill)
+substitute. When the [Formal Model Checking skill](https://github.com/lufox-digital/formal-model-checking-skill)
 is available and installed, delegate requested state exploration to it; otherwise
 use an available project/domain verifier or record the missing capability. The harness consumes
 checkpoint results; it does not validate the mathematical specification or prove

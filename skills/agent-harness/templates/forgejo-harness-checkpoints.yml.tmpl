@@ -28,7 +28,7 @@ jobs:
                     sudo chmod +x /usr/local/bin/yq
 
             -   name: Fetch the harness skill
-                run: git clone --depth 1 --branch {{HARNESS_SKILL_REF}} https://github.com/netresearch/agent-harness-skill.git /tmp/agent-harness
+                run: git clone --depth 1 --branch {{HARNESS_SKILL_REF}} https://github.com/lufox-digital/agent-harness-skill.git /tmp/agent-harness
 
             -   name: Run shipped checkpoints
                 # Pin the assessment runner as well — it decides what a

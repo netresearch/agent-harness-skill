@@ -3,7 +3,7 @@
 
 # Security assurance case — agent-harness-skill
 
-This document states what a user can expect from this repository in terms of security, and argues why that expectation holds. Every claim names the file that implements it. Reporting a vulnerability: see the [security policy](https://github.com/netresearch/.github/blob/main/SECURITY.md).
+This document states what a user can expect from this repository in terms of security, and argues why that expectation holds. Every claim names the file that implements it. Reporting a vulnerability: see the [security policy](https://github.com/lufox-digital/.github/blob/main/SECURITY.md).
 
 ## What the repository ships
 
@@ -25,11 +25,11 @@ The skill has no server component, stores no data, and handles no user accounts 
 2. `run-shipped-checkpoints.sh` fetches only the checkpoint runner and the repositories that the repository's own `.harness/checkpoints.yml` names, and fails the job instead of passing when a declared entry cannot be fetched or resolved.
 3. The workflows of this repository run with no token permission unless a job names it.
 4. Nothing committed to the repository contains a secret.
-5. The required checks of a pull request fail when it adds a Composer dependency with a known vulnerability or introduces an Opengrep finding that the [organisation's static analysis rule](https://github.com/netresearch/.github/blob/main/SECURITY.md#static-analysis-sast) makes blocking.
+5. The required checks of a pull request fail when it adds a Composer dependency with a known vulnerability or introduces an Opengrep finding that the [organisation's static analysis rule](https://github.com/lufox-digital/.github/blob/main/SECURITY.md#static-analysis-sast) makes blocking.
 
 ## Actors and trust boundaries
 
-- **Skill user and agent.** The agent reads the Markdown files as instructions and copies the templates into the user's repository. Text in this repository is therefore trusted input to the agent; changes to it go through pull request review like code (see [Governance](https://github.com/netresearch/.github/blob/main/GOVERNANCE.md)).
+- **Skill user and agent.** The agent reads the Markdown files as instructions and copies the templates into the user's repository. Text in this repository is therefore trusted input to the agent; changes to it go through pull request review like code (see [Governance](https://github.com/lufox-digital/.github/blob/main/GOVERNANCE.md)).
 - **Checked repository.** `verify-harness.sh` runs in the working directory and reads `AGENTS.md`, `Makefile`, `composer.json`, `package.json`, `.gitlab-ci.yml`, `.envrc` and the workflow directories with `grep`, `awk` and `wc`, and asks `git` for the last commit's changed files (`check_drift`). Paths taken from `AGENTS.md` links are only tested for existence (`check_refs`).
 - **GitHub API.** When the checked repository has no PR template of its own and its `origin` remote is on github.com, `check_pr_template` in `verify-harness.sh` calls `gh api repos/<org>/.github/contents/pull_request_template.md` with whatever `gh` credentials the user has. It only reads the file name from the answer.
 - **Declared skills and the checkpoint runner (remote code).** `run-shipped-checkpoints.sh` clones each repository named in `.harness/checkpoints.yml` at the declared `ref`, and clones the checkpoint runner from `HARNESS_RUNNER_REPO` at `HARNESS_RUNNER_REF` (default: `netresearch/automated-assessment-skill` at `main`). It then runs the runner with `bash`, and the runner executes the commands in the declared `checkpoints.yaml`. Everything behind this boundary runs with the permissions of the CI job. The declaration is therefore trusted like code: whoever can change it chooses what runs. The script checks that `repo`, `ref` and `path` are present; it does not restrict their values.
@@ -48,7 +48,7 @@ The skill has no server component, stores no data, and handles no user accounts 
 | Shell defects in the scripts | ShellCheck runs in CI on every `*.sh` file at severity `error`, and in the pre-commit hook on every shell script at its default severity `style`; all eight shell files in this repository pass `shellcheck -x -S style` with no finding | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
 | A secret is committed | Betterleaks scans every push to `main` and every pull request to `main` | `.github/workflows/security.yml` |
 | A vulnerable or malicious dependency is added | Dependency review fails on high or critical vulnerabilities in a pull request; Composer Audit fails on known advisories; Renovate proposes updates | `.github/workflows/security.yml`, `renovate.json` |
-| Insecure code or workflow patterns | Opengrep fails a pull request on the findings the [organisation's static analysis rule](https://github.com/netresearch/.github/blob/main/SECURITY.md#static-analysis-sast) makes blocking; zizmor and CodeQL analyse the workflows | `.github/workflows/security.yml` (CodeQL runs as its `codeql` job) |
+| Insecure code or workflow patterns | Opengrep fails a pull request on the findings the [organisation's static analysis rule](https://github.com/lufox-digital/.github/blob/main/SECURITY.md#static-analysis-sast) makes blocking; zizmor and CodeQL analyse the workflows | `.github/workflows/security.yml` (CodeQL runs as its `codeql` job) |
 | A workflow token is misused | Top-level `permissions: {}`; each job grants only what its reusable workflow needs | `.github/workflows/*.yml` |
 
 ## Secure design principles applied

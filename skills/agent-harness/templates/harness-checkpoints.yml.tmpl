@@ -30,7 +30,7 @@ jobs:
         run: sudo snap install yq || { sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 && sudo chmod +x /usr/local/bin/yq; }
 
       - name: Fetch the harness skill
-        run: git clone --depth 1 --branch {{HARNESS_SKILL_REF}} https://github.com/netresearch/agent-harness-skill.git "$RUNNER_HOME/agent-harness"
+        run: git clone --depth 1 --branch {{HARNESS_SKILL_REF}} https://github.com/lufox-digital/agent-harness-skill.git "$RUNNER_HOME/agent-harness"
         env:
           RUNNER_HOME: ${{ runner.temp }}
 

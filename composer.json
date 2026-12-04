@@ -18,7 +18,7 @@
     "ai-agent-skill": "skills/agent-harness/SKILL.md"
   },
   "support": {
-    "issues": "https://github.com/netresearch/agent-harness-skill/issues",
-    "source": "https://github.com/netresearch/agent-harness-skill"
+    "issues": "https://github.com/lufox-digital/agent-harness-skill/issues",
+    "source": "https://github.com/lufox-digital/agent-harness-skill"
   }
 }

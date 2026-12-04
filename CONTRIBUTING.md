@@ -3,7 +3,7 @@
 
 # Contributing to agent-harness-skill
 
-The organisation-wide rules apply: [Contributing to Netresearch Projects](https://github.com/netresearch/.github/blob/main/CONTRIBUTING.md) covers commit messages, commit signing, the DCO sign-off and the pull request flow. This file adds what is specific to this repository.
+The organisation-wide rules apply: [Contributing to Lufox Projects](https://github.com/lufox-digital/.github/blob/main/CONTRIBUTING.md) covers commit messages, commit signing, the DCO sign-off and the pull request flow. This file adds what is specific to this repository.
 
 ## Setup
 

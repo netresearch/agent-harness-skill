@@ -8,7 +8,7 @@ compatibility: "Requires Bash, Read, Write, Edit, Glob, Grep tools"
 metadata:
   author: Lufox Digital GmbH
   version: "1.11.3"
-  repository: https://github.com/netresearch/agent-harness-skill
+  repository: https://github.com/lufox-digital/agent-harness-skill
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/*) Bash(git:*) Bash(make:*) Read Write Edit Glob Grep Agent
 ---
 
@@ -61,7 +61,7 @@ Report the repo's maturity level (1, 2, or 3) and show what is needed to reach t
 
 ## Running the checks that skills ship
 
-A skill's own validator is run by an agent only if the agent decides to, and measured over six trials on the case where it was most obviously relevant, it was run once ([#61](https://github.com/netresearch/agent-harness-skill/issues/61)). A repository therefore declares in `.harness/checkpoints.yml` which skills' checkpoints apply to it, pinned by ref, and a CI job runs them:
+A skill's own validator is run by an agent only if the agent decides to, and measured over six trials on the case where it was most obviously relevant, it was run once ([#61](https://github.com/lufox-digital/agent-harness-skill/issues/61)). A repository therefore declares in `.harness/checkpoints.yml` which skills' checkpoints apply to it, pinned by ref, and a CI job runs them:
 
 ```bash
 ${CLAUDE_SKILL_DIR}/scripts/run-shipped-checkpoints.sh

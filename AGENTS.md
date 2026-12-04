@@ -31,5 +31,5 @@ There is no Makefile. Run from the repository root:
 
 - AGENTS.md must be a compact index (<150 lines)
 - All file references in AGENTS.md must resolve
-- Checkpoints use the schema from `references/checkpoints-schema.md` in [automated-assessment-skill](https://github.com/netresearch/automated-assessment-skill/blob/main/skills/automated-assessment/references/checkpoints-schema.md)
+- Checkpoints use the schema from `references/checkpoints-schema.md` in [automated-assessment-skill](https://github.com/lufox-digital/automated-assessment-skill/blob/main/skills/automated-assessment/references/checkpoints-schema.md)
 - Quality delegation: harness verifies output of specialist skills, not the tools

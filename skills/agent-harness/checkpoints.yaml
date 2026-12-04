@@ -281,7 +281,7 @@ mechanical:
     severity: error
     desc: ".harness/checkpoints.yml must be run by a CI job — a declaration nothing executes enforces nothing"
     provenance: regression
-    source: https://github.com/netresearch/agent-harness-skill/issues/61
+    source: https://github.com/lufox-digital/agent-harness-skill/issues/61
 
 llm_reviews:
   - id: AH-40
