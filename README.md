@@ -27,7 +27,7 @@ The skill follows the "verify-first" principle: it primarily checks consistency,
 ### Claude Code Marketplace
 
 ```bash
-/plugin marketplace add netresearch/claude-code-marketplace
+/plugin marketplace add lufox-digital/claude-code-marketplace
 /plugin install agent-harness@netresearch-claude-code-marketplace
 ```
 
@@ -194,7 +194,7 @@ Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) describes the setu
 
 ## Governance and policies
 
-This repository follows the organisation-wide policies of `netresearch`:
+This repository follows the organisation-wide policies of `lufox-digital`:
 
 - [Governance](https://github.com/lufox-digital/.github/blob/main/GOVERNANCE.md): roles, how changes are decided and disputes resolved, and who controls access to sensitive resources.
 - [Roadmap](https://github.com/lufox-digital/.github/blob/main/ROADMAP.md): the maintenance work planned and excluded for the coming year.
