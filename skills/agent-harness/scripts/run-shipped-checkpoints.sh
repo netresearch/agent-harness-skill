@@ -41,7 +41,7 @@ DECL="${HARNESS_CHECKPOINTS_FILE:-.harness/checkpoints.yml}"
 # (templates/*harness-checkpoints.yml.tmpl) set HARNESS_RUNNER_REF from
 # {{ASSESSMENT_SKILL_REF}}; set it to a fixed ref for the same reason the skill
 # refs are pinned (only a commit SHA cannot move, see docs/SECURITY-ASSURANCE.md).
-RUNNER_REPO="${HARNESS_RUNNER_REPO:-https://github.com/netresearch/automated-assessment-skill.git}"
+RUNNER_REPO="${HARNESS_RUNNER_REPO:-https://github.com/lufox-digital/automated-assessment-skill.git}"
 RUNNER_REF="${HARNESS_RUNNER_REF:-main}"
 RUNNER_PATH="skills/automated-assessment/scripts/run-checkpoints.sh"
 # Pre-fetched checkouts, for tests and for a CI job that already has them.

@@ -3,9 +3,9 @@
 
 # Agent Harness Skill
 
-[![Lint](https://github.com/netresearch/agent-harness-skill/actions/workflows/lint.yml/badge.svg)](https://github.com/netresearch/agent-harness-skill/actions/workflows/lint.yml)
-[![Harness Verification](https://github.com/netresearch/agent-harness-skill/actions/workflows/harness-verify.yml/badge.svg)](https://github.com/netresearch/agent-harness-skill/actions/workflows/harness-verify.yml)
-[![Security](https://github.com/netresearch/agent-harness-skill/actions/workflows/security.yml/badge.svg)](https://github.com/netresearch/agent-harness-skill/actions/workflows/security.yml)
+[![Lint](https://github.com/lufox-digital/agent-harness-skill/actions/workflows/lint.yml/badge.svg)](https://github.com/lufox-digital/agent-harness-skill/actions/workflows/lint.yml)
+[![Harness Verification](https://github.com/lufox-digital/agent-harness-skill/actions/workflows/harness-verify.yml/badge.svg)](https://github.com/lufox-digital/agent-harness-skill/actions/workflows/harness-verify.yml)
+[![Security](https://github.com/lufox-digital/agent-harness-skill/actions/workflows/security.yml/badge.svg)](https://github.com/lufox-digital/agent-harness-skill/actions/workflows/security.yml)
 
 Agent Skill for bootstrapping, verifying, and enforcing agent-harness infrastructure in repositories. Makes repos agent-ready with self-sustaining enforcement mechanisms that work for all contributors -- human or AI, with or without skills installed.
 
@@ -27,7 +27,7 @@ The skill follows the "verify-first" principle: it primarily checks consistency,
 ### Claude Code Marketplace
 
 ```bash
-/plugin marketplace add netresearch/claude-code-marketplace
+/plugin marketplace add lufox-digital/claude-code-marketplace
 /plugin install agent-harness@netresearch-claude-code-marketplace
 ```
 
@@ -37,7 +37,7 @@ Since Claude Code 2.1.157 a plugin directory under your personal skills director
 
 ```bash
 mkdir -p ~/.claude/skills
-git clone https://github.com/netresearch/agent-harness-skill.git \
+git clone https://github.com/lufox-digital/agent-harness-skill.git \
   ~/.claude/skills/agent-harness
 ```
 
@@ -57,7 +57,7 @@ npm install --save-dev \
   github:netresearch/agent-harness-skill
 ```
 
-Requires [@netresearch/agent-skill-coordinator](https://github.com/netresearch/node-agent-skill-coordinator), which discovers the skill in `node_modules` and registers it in `AGENTS.md` via a `postinstall` hook. For pnpm, also allowlist the coordinator's postinstall:
+Requires [@netresearch/agent-skill-coordinator](https://github.com/lufox-digital/node-agent-skill-coordinator), which discovers the skill in `node_modules` and registers it in `AGENTS.md` via a `postinstall` hook. For pnpm, also allowlist the coordinator's postinstall:
 
 ```json
 {
@@ -70,13 +70,13 @@ Requires [@netresearch/agent-skill-coordinator](https://github.com/netresearch/n
 ### npx (skills.sh)
 
 ```bash
-npx skills add https://github.com/netresearch/agent-harness-skill
+npx skills add https://github.com/lufox-digital/agent-harness-skill
 ```
 
 ### Git Clone
 
 ```bash
-git clone https://github.com/netresearch/agent-harness-skill.git
+git clone https://github.com/lufox-digital/agent-harness-skill.git
 ```
 
 ## Usage
@@ -194,19 +194,19 @@ Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) describes the setu
 
 ## Governance and policies
 
-This repository follows the organisation-wide policies of `netresearch`:
+This repository follows the organisation-wide policies of `lufox-digital`:
 
-- [Governance](https://github.com/netresearch/.github/blob/main/GOVERNANCE.md): roles, how changes are decided and disputes resolved, and who controls access to sensitive resources.
-- [Roadmap](https://github.com/netresearch/.github/blob/main/ROADMAP.md): the maintenance work planned and excluded for the coming year.
-- [Handling of dependency and code analysis findings](https://github.com/netresearch/.github/blob/main/SECURITY.md#handling-of-dependency-and-code-analysis-findings): which vulnerability, licence and static-analysis findings block a change, the deadlines for the others, and how exceptions are recorded.
-- [Secret management](https://github.com/netresearch/.github/blob/main/SECURITY.md#secret-management): where CI secrets are stored, who can access them, and when they are rotated.
-- [Access roster](https://github.com/netresearch/.github/blob/main/docs/access-roster.md): the accounts with admin, maintain and write access to this repository.
+- [Governance](https://github.com/lufox-digital/.github/blob/main/GOVERNANCE.md): roles, how changes are decided and disputes resolved, and who controls access to sensitive resources.
+- [Roadmap](https://github.com/lufox-digital/.github/blob/main/ROADMAP.md): the maintenance work planned and excluded for the coming year.
+- [Handling of dependency and code analysis findings](https://github.com/lufox-digital/.github/blob/main/SECURITY.md#handling-of-dependency-and-code-analysis-findings): which vulnerability, licence and static-analysis findings block a change, the deadlines for the others, and how exceptions are recorded.
+- [Secret management](https://github.com/lufox-digital/.github/blob/main/SECURITY.md#secret-management): where CI secrets are stored, who can access them, and when they are rotated.
+- [Access roster](https://github.com/lufox-digital/.github/blob/main/docs/access-roster.md): the accounts with admin, maintain and write access to this repository.
 
 Dependency and static security checks that run on every pull request to `main` (`.github/workflows/security.yml`):
 
 - Dependency review: fails on a known vulnerability of severity high or critical in a dependency the pull request adds or changes.
 - Composer Audit: installs the Composer dependencies from `composer.json` and fails on a known vulnerability in them.
-- Opengrep: static security analysis of the repository's code; which findings fail the check is set by the [organisation's static analysis rule](https://github.com/netresearch/.github/blob/main/SECURITY.md#static-analysis-sast).
+- Opengrep: static security analysis of the repository's code; which findings fail the check is set by the [organisation's static analysis rule](https://github.com/lufox-digital/.github/blob/main/SECURITY.md#static-analysis-sast).
 - Betterleaks: fails on a committed secret.
 - zizmor: static analysis of the GitHub Actions workflows.
 
